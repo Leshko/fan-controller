@@ -1,0 +1,43 @@
+name: Release
+
+# Pushing a tag like v2.1.0 tests, builds and publishes a release. Installed
+# controllers find it under Settings, Software update (or install it by
+# themselves when automatic updates are on).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test and build the server
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+          npm run test:e2e
+          npm run build
+
+      - name: Build the web UI
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package
+        run: bash deploy/package.sh "$GITHUB_REF_NAME"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --generate-notes

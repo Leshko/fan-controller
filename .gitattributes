@@ -1,0 +1,4 @@
+# Shell scripts run on the Pi: never check them out with Windows line endings.
+*.sh text eol=lf
+# Raw IQ recordings of the remote.
+*.complex16s binary

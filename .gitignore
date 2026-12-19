@@ -135,3 +135,10 @@ App/build/
 # Leftovers from an unrelated project: database credentials and a packaged binary
 App/db-config.json
 *.exe
+
+# Fans and settings written by the app when it runs from source
+data/
+# Release tarballs built by deploy/package.sh
+out/
+# Local preview configuration
+.claude/launch.json
