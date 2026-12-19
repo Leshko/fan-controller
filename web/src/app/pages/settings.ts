@@ -11,6 +11,7 @@ import { Api, errorText } from '../core/api';
 import type { Settings, SettingsPatch } from '../core/models';
 import { Store } from '../core/store';
 import { Toasts } from '../core/toasts';
+import { ReceiverStatus } from '../shell/receiver-status';
 
 const STEP_TEXT: Record<string, string> = {
   checking: 'Checking for a new version…',
@@ -23,7 +24,7 @@ const STEP_TEXT: Record<string, string> = {
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, ReceiverStatus],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
 })

@@ -8,8 +8,9 @@ export interface AppEvent {
    * fanRemoved   a fan was deleted (data: { id })
    * mqtt         the broker connection changed (data: MqttStatus)
    * update       the updater moved to another step (data: UpdateStatus)
+   * capture      a USB receiver was plugged in or pulled out (data: CaptureStatus)
    */
-  type: 'fan' | 'fanRemoved' | 'mqtt' | 'update';
+  type: 'fan' | 'fanRemoved' | 'mqtt' | 'update' | 'capture';
   data: unknown;
 }
 

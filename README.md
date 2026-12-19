@@ -14,6 +14,10 @@ and Home Assistant in front of that.
   the light has to change. "Off" twice no longer turns it back on.
 - **Advanced → Sync state** corrects what the app remembers *without
   transmitting*, for when someone used the real remote.
+- **Record codes from the remote** with a USB radio receiver plugged into the
+  Pi: press *Record*, hold the button, and the code is filled in.
+- **Any button the remote has**: besides the light and the speeds, add the rest
+  (dimming, colour temperature, timers, reverse) as buttons of their own.
 - **Over-the-air updates** from GitHub Releases, with automatic rollback if a
   new version will not start.
 
@@ -45,7 +49,9 @@ That is the whole install. The script:
    `sendook`, as root (rpitx needs root to drive the radio),
 4. registers a systemd service, so the app **starts on every boot** and is
    restarted if it ever stops,
-5. prints the address to open.
+5. installs the tools for a USB radio receiver (`rtl-sdr`, `hackrf`) and lets
+   the service account use one,
+6. prints the address to open.
 
 It picks port 80 when nothing else is using it (so links are just
 `http://<pi>/…`) and 3000 otherwise; set `PORT=…` to choose. If `sendook` is not
@@ -79,6 +85,59 @@ Open the address the installer printed.
   immediately. *Start from an existing fan* copies everything from a fan of the
   same make.
 - **Share** on a fan copies its link.
+
+### Recording codes from a remote
+
+Plug an **RTL-SDR** or a **HackRF** into one of the Pi's USB ports. Within a few
+seconds, and without reloading, the *Fans* page, *Settings* and the fan form show
+that it is connected (or what is wrong with it), and the fan form shows a
+*Record* button beside every code.
+
+1. Enter the frequency the remote uses. If you do not know it, hold any button
+   on the remote and press **Find frequency**: the app listens on the usual
+   bands (304, 315, 390, 418, 434, 868 and 915 MHz) and fills it in.
+2. Press **Record** beside a code, then hold that button on the remote, within
+   a metre of the receiver, until the bar fills (about five seconds).
+3. The code appears with how many times it was heard. The first recording also
+   sets the symbol length and the pause between repeats.
+4. Press **Test** to send it back out and watch the fan.
+
+Things the form tells you, and what they mean:
+
+- *Only heard once or twice*: record it again. Getting the same code twice is
+  the check that it is right.
+- *Differs from the code that was here*: if the same button gives a different
+  code on every press, the remote uses rolling codes and cannot be replayed.
+- *Nothing heard*: the button was not held long enough, the remote is too far
+  away, or the frequency is wrong.
+
+Many remotes also send a frame that is the same for every button. The app spots
+it once two or more buttons have been recorded and leaves it out, correcting an
+earlier code if it had picked that frame.
+
+The last six recordings are kept in `/opt/fancontroller/data/recordings/` as raw
+8-bit IQ samples (`.cu8` from an RTL-SDR, `.cs8` from a HackRF), and a warning
+in the form links to its recording, so an unclear one can be opened in a tool
+such as Universal Radio Hacker.
+
+Only on-off keyed remotes are understood, which is what `sendook` can send. A
+receiver not on the list of known USB ids can be forced with
+`CAPTURE_DEVICE=rtl-sdr` (or `hackrf`) in `/etc/default/fancontroller`.
+
+### Buttons that are not the light or a speed
+
+Under **Other buttons** in the fan form, add one row per remaining button on the
+remote, name it and record or type its code. Each becomes a button on the fan's
+controls and a button entity on the fan's device in Home Assistant. Pressing one
+sends its code; the app does not track what it did.
+
+Each button can be given an icon from a built-in set (light, dimmer, brighter,
+colour temperature, timer, breeze, reverse, power and more). It is shown on the
+fan's controls, and Home Assistant gets the matching Material Design icon.
+
+If the remote has a single power button rather than a real "off", tick *This is
+a power button* under the fan off code. The app then presses it only while the
+fan is running, for the same reason a toggle light is tracked.
 
 ### When the light is out of step
 
@@ -122,6 +181,7 @@ debugging. `<base>` is `fancontroller` unless changed in Settings.
 | `<base>/<id>/fan/percentage/state` | out | speed number |
 | `<base>/<id>/light/set` | in | `ON` / `OFF` |
 | `<base>/<id>/light/state` | out | `ON` / `OFF` |
+| `<base>/<id>/button/<button>/press` | in | `PRESS` |
 
 State topics are retained.
 
@@ -137,6 +197,11 @@ cd web && npm install && npm start                # UI on http://localhost:4200,
 Off a Pi the radio is in *dry run*: transmissions are logged, not sent. Fans and
 settings are written to `server/data/`.
 
+There is no receiver off the Pi either. To work on recording, start the server
+with `CAPTURE_FILE` set to a recording (for instance one of the `.complex16s`
+files here, which are 1 MS/s; set `CAPTURE_FILE_RATE` for another rate). Every
+*Record* then decodes that file.
+
 ```sh
 cd server
 npm test            # unit tests
@@ -150,7 +215,7 @@ To build a release by hand: build both projects, then
 ## Layout
 
 ```
-server/    NestJS API: fans, radio, MQTT bridge, settings, updater
+server/    NestJS API: fans, radio, recording, MQTT bridge, settings, updater
 web/       Angular UI
 deploy/    install.sh (Pi installer), launcher.sh (start + rollback), package.sh
 .github/   release workflow

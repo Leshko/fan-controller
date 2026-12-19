@@ -14,6 +14,8 @@
 #   3. creates the `fancontroller` service account and lets it run sendook,
 #      and only sendook, as root (rpitx needs root to drive the radio)
 #   4. registers a systemd service that starts on boot and restarts on failure
+#   5. installs the tools for a USB radio receiver (RTL-SDR or HackRF), so
+#      codes can be recorded from a remote in the web UI
 #
 # Running it again is safe: it upgrades in place and keeps data and settings.
 #
@@ -31,6 +33,7 @@ SERVICE=fancontroller
 UNIT="/etc/systemd/system/$SERVICE.service"
 ENV_FILE="/etc/default/$SERVICE"
 SUDOERS="/etc/sudoers.d/$SERVICE"
+TUNER_BLACKLIST="/etc/modprobe.d/$SERVICE-rtlsdr.conf"
 GITHUB_API="https://api.github.com"
 NODE_MAJOR=22
 NODE_MINIMUM=22
@@ -54,7 +57,7 @@ uninstall() {
   local purge="${1:-}"
   say "Stopping and removing the $SERVICE service"
   systemctl disable --now "$SERVICE" 2>/dev/null || true
-  rm -f "$UNIT" "$SUDOERS" "$ENV_FILE"
+  rm -f "$UNIT" "$SUDOERS" "$ENV_FILE" "$TUNER_BLACKLIST"
   systemctl daemon-reload
   if [ "$purge" = "--purge" ]; then
     case "$ROOT" in
@@ -172,6 +175,37 @@ find_sendook() {
   done
 }
 
+# ---- USB radio receiver ------------------------------------------------------
+
+# Optional hardware, so nothing here stops the install: without it the app
+# works as before and codes are typed in instead of recorded.
+setup_receiver() {
+  local missing=()
+  command -v rtl_sdr >/dev/null 2>&1 || missing+=(rtl-sdr)
+  command -v hackrf_transfer >/dev/null 2>&1 || missing+=(hackrf)
+  if [ "${#missing[@]}" -gt 0 ] && command -v apt-get >/dev/null 2>&1; then
+    say "Installing the tools for a USB radio receiver (${missing[*]})"
+    apt-get update -qq || true
+    DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}" ||
+      warn "Could not install ${missing[*]}. Recording codes from a remote needs them."
+  fi
+
+  # Debian's udev rules give these receivers to the plugdev group.
+  if getent group plugdev >/dev/null 2>&1; then
+    usermod -aG plugdev "$RUN_USER"
+  fi
+
+  # To the kernel an RTL-SDR is a TV tuner, and its TV driver would claim it.
+  if [ -d /etc/modprobe.d ]; then
+    {
+      echo "# Written by the Fan Controller installer."
+      echo "# Leaves an RTL-SDR free for recording remote codes."
+      echo "blacklist dvb_usb_rtl28xxu"
+    } >"$TUNER_BLACKLIST"
+    modprobe -r dvb_usb_rtl28xxu 2>/dev/null || true
+  fi
+}
+
 # ---- Main --------------------------------------------------------------------
 
 [ "$(id -u)" -eq 0 ] || die "Run this with sudo"
@@ -222,6 +256,8 @@ if ! id "$RUN_USER" >/dev/null 2>&1; then
 fi
 chown -R "$RUN_USER":"$RUN_USER" "$ROOT"
 chmod 750 "$ROOT/data"
+
+setup_receiver
 
 # sendook, and permission to run exactly that as root.
 SENDOOK="$(find_sendook)"

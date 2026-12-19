@@ -91,6 +91,26 @@
   color: var(--muted);
 }
 
+/* ---- Other buttons ---- */
+
+.extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.extras .btn {
+  min-height: 44px;
+  padding: 6px 8px;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.extras app-button-icon {
+  flex: none;
+  color: var(--muted);
+}
+
 /* ---- Advanced ---- */
 
 .advanced-toggle {

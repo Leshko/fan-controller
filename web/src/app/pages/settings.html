@@ -148,6 +148,32 @@
       </div>
     </form>
 
+    <!-- USB receiver -->
+    <section class="panel">
+      <h2>USB receiver</h2>
+      <p>
+        A USB radio receiver (an RTL-SDR or a HackRF) plugged into the Pi records
+        a remote’s codes when adding or editing a fan. It is only needed while
+        recording, and is noticed within a few seconds of being plugged in.
+      </p>
+      @if (store.receiver(); as receiver) {
+        <app-receiver-status class="state" />
+        @if (receiver.device) {
+          <dl>
+            <div>
+              <dt>Device</dt>
+              <dd>{{ receiver.device }}</dd>
+            </div>
+          </dl>
+        }
+        @if (receiver.receiver && !receiver.ready) {
+          <p class="notice error">{{ receiver.message }}</p>
+        } @else if (receiver.receiver === 'file') {
+          <p class="muted small wrap">{{ receiver.message }}</p>
+        }
+      }
+    </section>
+
     <!-- Updates -->
     <section class="panel">
       <h2>Software update</h2>

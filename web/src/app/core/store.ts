@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Api } from './api';
-import type { Fan, MqttStatus, UpdateStatus } from './models';
+import type { CaptureStatus, Fan, MqttStatus, UpdateStatus } from './models';
 
 /**
  * The live picture of the controller. It is loaded once and then kept current
@@ -15,6 +15,8 @@ export class Store {
   readonly fans = signal<Fan[] | null>(null);
   readonly mqtt = signal<MqttStatus | null>(null);
   readonly update = signal<UpdateStatus | null>(null);
+  /** The USB radio receiver for recording remotes; changes as it is plugged in and out. */
+  readonly receiver = signal<CaptureStatus | null>(null);
   /** False while the connection to the controller is down. */
   readonly connected = signal(true);
 
@@ -37,6 +39,9 @@ export class Store {
     events.addEventListener('mqtt', (e) => this.mqtt.set(parse<MqttStatus>(e)));
     events.addEventListener('update', (e) =>
       this.update.set(parse<UpdateStatus>(e)),
+    );
+    events.addEventListener('capture', (e) =>
+      this.receiver.set(parse<CaptureStatus>(e)),
     );
     // EventSource reconnects by itself; this only drives the "offline" banner.
     events.onerror = () => this.connected.set(false);
@@ -61,10 +66,11 @@ export class Store {
 
   private async refresh(): Promise<void> {
     try {
-      const [fans, mqtt, update] = await Promise.all([
+      const [fans, mqtt, update, receiver] = await Promise.all([
         this.api.listFans(),
         this.api.mqttStatus(),
         this.api.updateStatus(),
+        this.api.captureStatus(),
       ]);
       // After an over-the-air update the server is newer than this page:
       // reload to get the matching UI.
@@ -76,6 +82,7 @@ export class Store {
       this.fans.set(fans);
       this.mqtt.set(mqtt);
       this.update.set(update);
+      this.receiver.set(receiver);
     } catch {
       this.connected.set(false);
     }

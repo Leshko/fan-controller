@@ -7,6 +7,7 @@
 } @else if (!ready()) {
   <p class="muted">Loading…</p>
 } @else {
+  @let canRecord = receiver()?.ready ?? false;
   <form (ngSubmit)="save()" novalidate>
     <h1>{{ id() ? 'Edit ' + (draft.name || 'fan') : 'Add a fan' }}</h1>
 
@@ -38,6 +39,66 @@
             in their codes.
           </small>
         </label>
+      }
+    </section>
+
+    <section class="panel">
+      <h2>Record from the remote</h2>
+      <app-receiver-status class="receiver" />
+      @if (canRecord) {
+        <p>
+          Press <strong>Record</strong> beside a code below, then hold that button
+          down on the remote until the bar fills. Keep the remote within a metre
+          of the receiver.
+        </p>
+        <div class="find">
+          <button
+            type="button"
+            class="btn small"
+            [disabled]="receiverBusy()"
+            (click)="findFrequency()"
+          >
+            {{ finding() ? 'Searching…' : 'Find frequency' }}
+          </button>
+          <span class="hint" role="status">
+            @if (finding()) {
+              Keep a button held down on the remote. This takes about 15 seconds.
+            } @else {
+              Not sure which frequency the remote uses? Hold any of its buttons
+              down and press this.
+            }
+          </span>
+        </div>
+        @if (measured(); as m) {
+          <div class="notice heard" role="status">
+            <div>
+              The remote was heard at {{ describe(m) }}, which is not what the
+              radio settings below say.
+            </div>
+            <button type="button" class="btn small" (click)="useMeasured()">
+              Use what was heard
+            </button>
+          </div>
+        }
+      } @else {
+        <p class="hint">
+          With a USB radio receiver (an RTL-SDR or a HackRF) plugged into the Pi,
+          codes can be recorded straight from the remote instead of typed in. This
+          page notices by itself when one is plugged in.
+        </p>
+        <div class="find">
+          <button
+            type="button"
+            class="btn small"
+            [disabled]="checkingReceiver()"
+            (click)="checkReceiver()"
+          >
+            Check again
+          </button>
+          <span class="hint" role="status">
+            {{ receiver()?.message ?? 'Looking for a receiver…' }}
+          </span>
+        </div>
       }
     </section>
 
@@ -95,7 +156,12 @@
             label="Light toggle code"
             [(value)]="draft.toggleCode"
             [testing]="testing()"
+            [canRecord]="canRecord"
+            [listening]="listeningTo() === 'toggleCode'"
+            [busy]="receiverBusy()"
+            [note]="notes().get('toggleCode')"
             (test)="test($event)"
+            (record)="record('toggleCode')"
           />
           <p class="hint">
             A toggle button cannot say “on” or “off”, so the app remembers which
@@ -107,13 +173,23 @@
             label="Light on code"
             [(value)]="draft.onCode"
             [testing]="testing()"
+            [canRecord]="canRecord"
+            [listening]="listeningTo() === 'onCode'"
+            [busy]="receiverBusy()"
+            [note]="notes().get('onCode')"
             (test)="test($event)"
+            (record)="record('onCode')"
           />
           <app-code-field
             label="Light off code"
             [(value)]="draft.offCode"
             [testing]="testing()"
+            [canRecord]="canRecord"
+            [listening]="listeningTo() === 'offCode'"
+            [busy]="receiverBusy()"
+            [note]="notes().get('offCode')"
             (test)="test($event)"
+            (record)="record('offCode')"
           />
         }
       }
@@ -125,8 +201,23 @@
         label="Fan off code"
         [(value)]="draft.fanOffCode"
         [testing]="testing()"
+        [canRecord]="canRecord"
+        [listening]="listeningTo() === 'fanOffCode'"
+        [busy]="receiverBusy()"
+        [note]="notes().get('fanOffCode')"
         (test)="test($event)"
+        (record)="record('fanOffCode')"
       />
+      <label class="check">
+        <input type="checkbox" name="fanOffToggles" [(ngModel)]="draft.fanOffToggles" />
+        <span>
+          This is a power button: pressing it again turns the fan back on
+          <small>
+            The app then only presses it while the fan is running, so “off”
+            twice cannot start the fan.
+          </small>
+        </span>
+      </label>
 
       <div class="speeds">
         <p class="speeds-title">Speeds, slowest first</p>
@@ -147,7 +238,12 @@
               [label]="(speed.name || 'Speed ' + (i + 1)) + ' code'"
               [(value)]="speed.code"
               [testing]="testing()"
+              [canRecord]="canRecord"
+              [listening]="listeningTo() === speed"
+              [busy]="receiverBusy()"
+              [note]="notes().get(speed)"
               (test)="test($event)"
+              (record)="record(speed)"
             />
             <div class="speed-actions">
               <button
@@ -187,6 +283,66 @@
           (click)="addSpeed()"
         >
           Add speed
+        </button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Other buttons</h2>
+      <p class="hint">
+        Anything else on the remote: dimming, colour temperature, timers, breeze,
+        reverse. Each one becomes a button on the fan and in Home Assistant.
+        Pressing it sends its code; the app does not keep track of what it did.
+      </p>
+      <div class="speeds">
+        @for (button of draft.buttons; track button; let i = $index) {
+          <div class="speed button-row">
+            <label class="field name">
+              <span>Name</span>
+              <input
+                type="text"
+                maxlength="32"
+                autocomplete="off"
+                placeholder="Reverse"
+                [(ngModel)]="button.name"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </label>
+            <app-icon-picker
+              [label]="button.name || 'button ' + (i + 1)"
+              [(value)]="button.icon"
+            />
+            <app-code-field
+              class="code"
+              [label]="(button.name || 'Button ' + (i + 1)) + ' code'"
+              [(value)]="button.code"
+              [testing]="testing()"
+              [canRecord]="canRecord"
+              [listening]="listeningTo() === button"
+              [busy]="receiverBusy()"
+              [note]="notes().get(button)"
+              (test)="test($event)"
+              (record)="record(button)"
+            />
+            <div class="speed-actions">
+              <button
+                type="button"
+                class="btn quiet small"
+                [attr.aria-label]="'Remove ' + (button.name || 'button ' + (i + 1))"
+                (click)="removeButton(i)"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        }
+        <button
+          type="button"
+          class="btn small add"
+          [disabled]="draft.buttons.length >= maxButtons"
+          (click)="addButton()"
+        >
+          Add button
         </button>
       </div>
     </section>

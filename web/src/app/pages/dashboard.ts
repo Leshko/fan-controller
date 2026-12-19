@@ -5,34 +5,45 @@ import { copyText, fanUrl } from '../core/share';
 import { Store } from '../core/store';
 import { Toasts } from '../core/toasts';
 import { FanCard } from '../fan/fan-card';
+import { ReceiverStatus } from '../shell/receiver-status';
 
 /** Every fan, each with its controls. */
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FanCard],
+  imports: [RouterLink, FanCard, ReceiverStatus],
   template: `
     <div class="head">
       <h1>Fans</h1>
       <a class="btn primary" routerLink="/fans/new">Add fan</a>
     </div>
 
-    @if (store.mqtt(); as mqtt) {
-      <p class="status">
-        @if (!mqtt.enabled) {
-          <span class="pip"></span>
-          Home Assistant is not connected.
-          <a routerLink="/settings">Set up MQTT</a>
-        } @else if (mqtt.connected) {
-          <span class="pip ok"></span>
-          Connected to Home Assistant over MQTT
-        } @else {
-          <span class="pip bad"></span>
-          MQTT broker not reachable{{ mqtt.error ? ': ' + mqtt.error : '' }}.
-          <a routerLink="/settings">Settings</a>
-        }
-      </p>
-    }
+    <div class="statuses">
+      @if (store.mqtt(); as mqtt) {
+        <p class="status">
+          @if (!mqtt.enabled) {
+            <span class="pip"></span>
+            Home Assistant is not connected.
+            <a routerLink="/settings">Set up MQTT</a>
+          } @else if (mqtt.connected) {
+            <span class="pip ok"></span>
+            Connected to Home Assistant over MQTT
+          } @else {
+            <span class="pip bad"></span>
+            MQTT broker not reachable{{ mqtt.error ? ': ' + mqtt.error : '' }}.
+            <a routerLink="/settings">Settings</a>
+          }
+        </p>
+      }
+      @if (store.receiver(); as receiver) {
+        <p class="status">
+          <app-receiver-status />
+          @if (receiver.receiver && !receiver.ready) {
+            <a routerLink="/settings">What to do</a>
+          }
+        </p>
+      }
+    </div>
 
     @let fans = store.fans();
     @if (fans === null) {
@@ -77,12 +88,18 @@ import { FanCard } from '../fan/fan-card';
       margin-bottom: 12px;
     }
 
+    .statuses {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
     .status {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      margin: 0 0 20px;
+      margin: 0;
       color: var(--muted);
       font-size: 0.9375rem;
     }

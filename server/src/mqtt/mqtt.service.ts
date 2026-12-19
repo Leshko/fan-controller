@@ -8,7 +8,12 @@ import { connect, type MqttClient } from 'mqtt';
 import { Subscription } from 'rxjs';
 import { AppPaths } from '../core/app-paths.js';
 import { EventsService } from '../core/events.service.js';
-import type { Fan, FanCommand } from '../fans/fans.schemas.js';
+import {
+  BUTTON_ICONS,
+  type Fan,
+  type FanButton,
+  type FanCommand,
+} from '../fans/fans.schemas.js';
 import { FansService, type FanChange } from '../fans/fans.service.js';
 import type { Settings } from '../settings/settings.schemas.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -43,6 +48,7 @@ const ON_SETTLE_MS = 300;
  *   <base>/<id>/fan/percentage/state       -> 1..n
  *   <base>/<id>/light/set                  <- ON | OFF
  *   <base>/<id>/light/state                -> ON | OFF
+ *   <base>/<id>/button/<button>/press      <- PRESS (one per extra button)
  *
  * State topics are retained, so Home Assistant has the state after a restart.
  */
@@ -138,6 +144,7 @@ export class MqttService implements OnApplicationBootstrap, OnModuleDestroy {
         `${baseTopic}/+/fan/set`,
         `${baseTopic}/+/fan/percentage/set`,
         `${baseTopic}/+/light/set`,
+        `${baseTopic}/+/button/+/press`,
         // Home Assistant announces itself here when it (re)starts.
         `${next.mqtt.discoveryPrefix}/status`,
       ]);
@@ -194,6 +201,11 @@ export class MqttService implements OnApplicationBootstrap, OnModuleDestroy {
     const [id, ...rest] = topic.slice(prefix.length).split('/');
     const value = payload.toUpperCase();
 
+    if (rest.length === 3 && rest[0] === 'button' && rest[2] === 'press') {
+      this.run(id, { type: 'button', id: rest[1] });
+      return;
+    }
+
     switch (rest.join('/')) {
       case 'light/set':
         if (value === 'ON' || value === 'OFF') {
@@ -248,6 +260,12 @@ export class MqttService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.client?.connected || !this.target) return;
     switch (change.kind) {
       case 'saved':
+        // Buttons that were edited away would otherwise stay in Home Assistant.
+        for (const button of change.previous?.buttons ?? []) {
+          if (!change.fan.buttons.some((b) => b.id === button.id)) {
+            this.publish(buttonTopics(change.fan, button, this.target).config, '');
+          }
+        }
         this.announce(change.fan);
         break;
       case 'state':
@@ -314,6 +332,21 @@ export class MqttService implements OnApplicationBootstrap, OnModuleDestroy {
             device,
           }),
     );
+    for (const button of fan.buttons) {
+      const buttonTopic = buttonTopics(fan, button, target);
+      this.publish(
+        buttonTopic.config,
+        JSON.stringify({
+          name: button.name,
+          ...(button.icon ? { icon: BUTTON_ICONS[button.icon] } : {}),
+          unique_id: buttonTopic.uniqueId,
+          ...availability,
+          command_topic: buttonTopic.press,
+          payload_press: 'PRESS',
+          device,
+        }),
+      );
+    }
     this.publishState(fan);
   }
 
@@ -339,6 +372,7 @@ export class MqttService implements OnApplicationBootstrap, OnModuleDestroy {
       topics.fanState,
       topics.percentageState,
       topics.lightState,
+      ...fan.buttons.map((button) => buttonTopics(fan, button, target).config),
     ]) {
       this.publish(topic, '');
     }
@@ -373,6 +407,15 @@ function topicsFor(fan: Fan, target: Target) {
     percentageState: `${root}/fan/percentage/state`,
     lightSet: `${root}/light/set`,
     lightState: `${root}/light/state`,
+  };
+}
+
+function buttonTopics(fan: Fan, button: FanButton, target: Target) {
+  const uniqueId = `${topicsFor(fan, target).uniqueId}_button_${button.id.replace(/-/g, '_')}`;
+  return {
+    uniqueId,
+    config: `${target.mqtt.discoveryPrefix}/button/${uniqueId}/config`,
+    press: `${target.mqtt.baseTopic}/${fan.id}/button/${button.id}/press`,
   };
 }
 

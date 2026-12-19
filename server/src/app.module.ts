@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CaptureModule } from './capture/capture.module.js';
 import { CoreModule } from './core/core.module.js';
 import { FansModule } from './fans/fans.module.js';
 import { MqttModule } from './mqtt/mqtt.module.js';
@@ -14,6 +15,7 @@ import { UpdateModule } from './update/update.module.js';
     FansModule,
     MqttModule,
     UpdateModule,
+    CaptureModule,
   ],
 })
 export class AppModule {}

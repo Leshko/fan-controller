@@ -10,6 +10,7 @@ import { Api, errorText } from '../core/api';
 import type { Fan, FanCommand } from '../core/models';
 import { Store } from '../core/store';
 import { Toasts } from '../core/toasts';
+import { ButtonIcon } from './button-icons';
 
 /**
  * The controls for one fan: light, speed, and - under Advanced - correcting
@@ -18,6 +19,7 @@ import { Toasts } from '../core/toasts';
 @Component({
   selector: 'app-fan-controls',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonIcon],
   template: `
     @let f = fan();
     <div class="controls" [class.busy]="busy()">
@@ -66,6 +68,27 @@ import { Toasts } from '../core/toasts';
           }
         </div>
       </div>
+
+      @if (f.buttons.length > 0) {
+        <div class="group">
+          <span class="group-label" [id]="f.id + '-more'">More</span>
+          <div class="extras" role="group" [attr.aria-labelledby]="f.id + '-more'">
+            @for (button of f.buttons; track button.id) {
+              <button
+                type="button"
+                class="btn"
+                [disabled]="busy()"
+                (click)="press(button.id, button.name)"
+              >
+                @if (button.icon) {
+                  <app-button-icon [name]="button.icon" />
+                }
+                <span>{{ button.name }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
 
       <button
         type="button"
@@ -143,6 +166,12 @@ import { Toasts } from '../core/toasts';
               whether it is on. Using the original remote puts it out of step.
             </p>
           }
+          @if (f.fanOffToggles) {
+            <p class="sync-note">
+              This fan's off button is a power button that also turns it on, so
+              the app only presses it while it believes the fan is running.
+            </p>
+          }
         </div>
       }
     </div>
@@ -168,6 +197,25 @@ export class FanControls {
     try {
       const result = await this.api.command(this.fan().id, command);
       this.store.upsert(result.fan);
+    } catch (error) {
+      this.toasts.error(errorText(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** One of the fan's other buttons. Nothing on screen changes, so say it went. */
+  protected async press(id: string, name: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      const result = await this.api.command(this.fan().id, { type: 'button', id });
+      this.store.upsert(result.fan);
+      this.toasts.info(
+        result.transmitted
+          ? `${name} sent.`
+          : 'Dry run is on (Settings), so nothing was transmitted.',
+      );
     } catch (error) {
       this.toasts.error(errorText(error));
     } finally {

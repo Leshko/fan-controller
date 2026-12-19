@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -10,10 +11,25 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
-import type { Fan, FanInput, LightConfig, RfConfig } from '../core/models';
+import type {
+  CodeCandidate,
+  Fan,
+  FanInput,
+  LightConfig,
+  RecordResult,
+  RfConfig,
+} from '../core/models';
 import { Store } from '../core/store';
 import { Toasts } from '../core/toasts';
-import { CodeField } from '../fan/code-field';
+import { CodeField, type CodeNote } from '../fan/code-field';
+import { IconPicker } from '../fan/icon-picker';
+import { pickCodes } from '../fan/pick-codes';
+import { ReceiverStatus } from '../shell/receiver-status';
+
+interface CodeRow {
+  name: string;
+  code: string;
+}
 
 /** The form's working copy: plain fields, numbers may be blank while typing. */
 interface Draft {
@@ -28,10 +44,25 @@ interface Draft {
   onCode: string;
   offCode: string;
   fanOffCode: string;
-  speeds: { name: string; code: string }[];
+  fanOffToggles: boolean;
+  speeds: CodeRow[];
+  buttons: (CodeRow & { id?: string; icon?: string })[];
+}
+
+/** The codes that have a fixed place in the form. */
+type FixedCode = 'toggleCode' | 'onCode' | 'offCode' | 'fanOffCode';
+/** What a recording goes into: a fixed code, or one speed or button row. */
+type CodeSlot = FixedCode | CodeRow;
+
+/** Radio settings measured from a recording that differ from the ones in the form. */
+interface Measured {
+  frequencyMhz?: number;
+  symbolUs?: number;
+  pauseUs?: number;
 }
 
 const MAX_SPEEDS = 10;
+const MAX_BUTTONS = 24;
 
 function blankDraft(): Draft {
   return {
@@ -46,11 +77,13 @@ function blankDraft(): Draft {
     onCode: '',
     offCode: '',
     fanOffCode: '',
+    fanOffToggles: false,
     speeds: [
       { name: 'Low', code: '' },
       { name: 'Medium', code: '' },
       { name: 'High', code: '' },
     ],
+    buttons: [],
   };
 }
 
@@ -67,15 +100,23 @@ function draftFrom(fan: FanInput): Draft {
     onCode: fan.light.mode === 'discrete' ? fan.light.onCode : '',
     offCode: fan.light.mode === 'discrete' ? fan.light.offCode : '',
     fanOffCode: fan.fanOffCode,
+    fanOffToggles: fan.fanOffToggles,
     speeds: fan.speeds.map((s) => ({ ...s })),
+    buttons: fan.buttons.map((b) => ({ ...b })),
   };
 }
+
+/** A code sendook is given may end in silence that a recording cannot show. */
+const sameOnAir = (a: string, b: string) =>
+  a.replace(/0+$/, '') === b.replace(/0+$/, '');
+
+const apart = (a: number, b: number) => Math.abs(a - b) / Math.max(a, b);
 
 /** Add a fan, or edit one: its name, how its remote transmits, and its codes. */
 @Component({
   selector: 'app-fan-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, CodeField],
+  imports: [FormsModule, RouterLink, CodeField, IconPicker, ReceiverStatus],
   templateUrl: './fan-editor.html',
   styleUrl: './fan-editor.css',
 })
@@ -97,6 +138,24 @@ export class FanEditor {
   protected readonly confirmingDelete = signal(false);
   protected readonly problems = signal<string[]>([]);
   protected readonly maxSpeeds = MAX_SPEEDS;
+  protected readonly maxButtons = MAX_BUTTONS;
+
+  /** The USB receiver, kept current by the store; null until the server has answered. */
+  protected readonly receiver = this.store.receiver;
+  protected readonly checkingReceiver = signal(false);
+  /** The code being recorded right now. */
+  protected readonly listeningTo = signal<CodeSlot | null>(null);
+  protected readonly finding = signal(false);
+  /** One receiver: while it listens, every other Record and Test waits. */
+  protected readonly receiverBusy = computed(
+    () => this.listeningTo() !== null || this.finding(),
+  );
+  protected readonly notes = signal(new Map<CodeSlot, CodeNote>());
+  protected readonly measured = signal<Measured | null>(null);
+  /** Everything heard so far, per code, so the buttons can be told apart. */
+  private readonly heard = new Map<CodeSlot, CodeCandidate[]>();
+  /** The code a recording put in each slot, to tell it from one typed since. */
+  private readonly filled = new Map<CodeSlot, string>();
 
   constructor() {
     // Fill the form once the fan list has arrived. Later live updates (state
@@ -124,7 +183,13 @@ export class FanEditor {
     const fan = this.store.fan(id);
     if (!fan) return;
     const name = this.draft.name;
-    this.draft = { ...draftFrom(fan), name };
+    // The buttons are new ones on a new fan, so they get ids of their own.
+    this.draft = {
+      ...draftFrom(fan),
+      name,
+      buttons: fan.buttons.map(({ name, code, icon }) => ({ name, code, icon })),
+    };
+    this.forgetRecordings();
     this.toasts.info(`Copied settings and codes from ${fan.name}. Change the codes that differ.`);
   }
 
@@ -133,7 +198,7 @@ export class FanEditor {
   }
 
   protected removeSpeed(index: number): void {
-    this.draft.speeds.splice(index, 1);
+    this.forget(this.draft.speeds.splice(index, 1)[0]);
   }
 
   protected moveSpeed(index: number, by: -1 | 1): void {
@@ -141,6 +206,14 @@ export class FanEditor {
     const to = index + by;
     if (to < 0 || to >= speeds.length) return;
     [speeds[index], speeds[to]] = [speeds[to], speeds[index]];
+  }
+
+  protected addButton(): void {
+    this.draft.buttons.push({ name: '', code: '' });
+  }
+
+  protected removeButton(index: number): void {
+    this.forget(this.draft.buttons.splice(index, 1)[0]);
   }
 
   /** Sends one code over the air with the radio settings currently on screen. */
@@ -162,6 +235,217 @@ export class FanEditor {
       this.testing.set(false);
     }
   }
+
+  // ---- Recording from the remote -----------------------------------------
+
+  protected async checkReceiver(): Promise<void> {
+    this.checkingReceiver.set(true);
+    try {
+      this.receiver.set(await this.api.captureStatus());
+    } catch (error) {
+      this.receiver.set({
+        ready: false,
+        receiver: null,
+        device: null,
+        message: errorText(error),
+      });
+    } finally {
+      this.checkingReceiver.set(false);
+    }
+  }
+
+  /** Listens while the button is held on the remote and fills in its code. */
+  protected async record(slot: CodeSlot): Promise<void> {
+    if (this.receiverBusy()) return;
+    const frequencyMhz = this.draft.frequencyMhz;
+    if (frequencyMhz === null) {
+      this.toasts.error(
+        'Enter the frequency the remote uses first, or use Find frequency.',
+      );
+      return;
+    }
+    const firstCode = this.allCodes().every((code) => code === '');
+    this.listeningTo.set(slot);
+    try {
+      const result = await this.api.record(Math.round(frequencyMhz * 1e6));
+      if (!result.heard) {
+        this.note(slot, {
+          text:
+            'Nothing heard. Hold the button down the whole time, within a metre of the receiver. If no button is ever heard, the frequency is probably wrong.',
+          warn: true,
+          recording: result.recording,
+        });
+        return;
+      }
+      this.heard.set(slot, result.candidates);
+      this.fillFromRecordings(slot, result.recording);
+      this.compareRadio(result, firstCode);
+    } catch (error) {
+      this.toasts.error(errorText(error));
+      // The receiver may have been unplugged.
+      void this.checkReceiver();
+    } finally {
+      this.listeningTo.set(null);
+    }
+  }
+
+  /** Works out where the remote transmits while one of its buttons is held. */
+  protected async findFrequency(): Promise<void> {
+    if (this.receiverBusy()) return;
+    this.finding.set(true);
+    try {
+      const result = await this.api.findFrequency();
+      if (result.found && result.frequencyHz !== null) {
+        this.draft.frequencyMhz = result.frequencyHz / 1e6;
+        this.toasts.info(`The remote transmits at ${this.draft.frequencyMhz} MHz.`);
+      } else {
+        const bands = result.tried
+          .map((band) => Math.round(band.frequencyHz / 1e6))
+          .join(', ');
+        this.toasts.error(
+          `No remote heard around ${bands} MHz. Keep a button held down for the whole search.`,
+        );
+      }
+    } catch (error) {
+      this.toasts.error(errorText(error));
+      void this.checkReceiver();
+    } finally {
+      this.finding.set(false);
+    }
+  }
+
+  protected useMeasured(): void {
+    const measured = this.measured();
+    if (!measured) return;
+    this.applyMeasured(measured);
+    this.measured.set(null);
+  }
+
+  protected describe(measured: Measured): string {
+    const parts: string[] = [];
+    if (measured.frequencyMhz !== undefined) parts.push(`${measured.frequencyMhz} MHz`);
+    if (measured.symbolUs !== undefined) parts.push(`${measured.symbolUs} µs per symbol`);
+    if (measured.pauseUs !== undefined) parts.push(`a ${measured.pauseUs} µs pause`);
+    return parts.join(', ');
+  }
+
+  private fillFromRecordings(recorded: CodeSlot, recording: string | null): void {
+    for (const [slot, candidate] of pickCodes(this.heard)) {
+      const before = this.codeOf(slot);
+      if (slot === recorded) {
+        // A code that already matches is left exactly as it was written.
+        const same = before !== '' && sameOnAir(before, candidate.code);
+        if (!same) this.setCode(slot, candidate.code);
+        this.filled.set(slot, this.codeOf(slot));
+        this.note(slot, describeRecording(candidate.seen, before, same, recording));
+      } else if (before === this.filled.get(slot) && before !== candidate.code) {
+        // A later recording showed that what was put here is a frame every
+        // button sends; this slot's own code is the next one that was heard.
+        this.setCode(slot, candidate.code);
+        this.filled.set(slot, candidate.code);
+        this.note(slot, {
+          text: 'Corrected: the first code turned out to be one that every button sends.',
+          warn: false,
+        });
+      }
+    }
+  }
+
+  /** Radio settings measured from the recording, against the ones in the form. */
+  private compareRadio(result: RecordResult, firstCode: boolean): void {
+    const d = this.draft;
+    const measured: Measured = {};
+    // With codes already in the form, small differences are left alone: the
+    // fan's receiver tolerates them and the settings may have been tuned by
+    // hand. For the first code the remote's own timing is simply taken.
+    const slack = firstCode ? 0 : 1;
+    // A receiver's tuning is only good to a few tens of kHz, so a frequency
+    // that was typed in is trusted over one that was measured nearby.
+    if (
+      result.frequencyHz !== null &&
+      (d.frequencyMhz === null || Math.abs(result.frequencyHz / 1e6 - d.frequencyMhz) > 0.03)
+    ) {
+      measured.frequencyMhz = result.frequencyHz / 1e6;
+    }
+    if (
+      result.symbolUs !== null &&
+      (d.bit0Us === null ||
+        d.bit1Us === null ||
+        apart(result.symbolUs, d.bit0Us) > 0.06 * slack ||
+        apart(result.symbolUs, d.bit1Us) > 0.06 * slack)
+    ) {
+      measured.symbolUs = result.symbolUs;
+    }
+    if (
+      result.pauseUs !== null &&
+      (d.pauseUs === null || apart(result.pauseUs, d.pauseUs) > 0.3 * slack)
+    ) {
+      measured.pauseUs = result.pauseUs;
+    }
+
+    if (Object.keys(measured).length === 0) {
+      this.measured.set(null);
+    } else if (firstCode) {
+      // Nothing else depends on the settings yet, so take them from the remote.
+      this.applyMeasured(measured);
+      this.measured.set(null);
+      this.toasts.info(`Radio settings taken from the remote: ${this.describe(measured)}.`);
+    } else {
+      this.measured.set(measured);
+    }
+  }
+
+  private applyMeasured(measured: Measured): void {
+    const d = this.draft;
+    if (measured.frequencyMhz !== undefined) d.frequencyMhz = measured.frequencyMhz;
+    if (measured.symbolUs !== undefined) d.bit0Us = d.bit1Us = measured.symbolUs;
+    if (measured.pauseUs !== undefined) d.pauseUs = measured.pauseUs;
+  }
+
+  private codeOf(slot: CodeSlot): string {
+    return typeof slot === 'string' ? this.draft[slot] : slot.code;
+  }
+
+  private setCode(slot: CodeSlot, code: string): void {
+    if (typeof slot === 'string') this.draft[slot] = code;
+    else slot.code = code;
+  }
+
+  private allCodes(): string[] {
+    const d = this.draft;
+    return [
+      d.toggleCode,
+      d.onCode,
+      d.offCode,
+      d.fanOffCode,
+      ...d.speeds.map((s) => s.code),
+      ...d.buttons.map((b) => b.code),
+    ];
+  }
+
+  private note(slot: CodeSlot, note: CodeNote): void {
+    this.notes.update((notes) => new Map(notes).set(slot, note));
+  }
+
+  private forget(slot: CodeSlot | undefined): void {
+    if (slot === undefined) return;
+    this.heard.delete(slot);
+    this.filled.delete(slot);
+    this.notes.update((notes) => {
+      const next = new Map(notes);
+      next.delete(slot);
+      return next;
+    });
+  }
+
+  private forgetRecordings(): void {
+    this.heard.clear();
+    this.filled.clear();
+    this.notes.set(new Map());
+    this.measured.set(null);
+  }
+
+  // ---- Saving -------------------------------------------------------------
 
   protected async save(): Promise<void> {
     const input = this.toInput();
@@ -248,6 +532,13 @@ export class FanEditor {
       }
     });
 
+    d.buttons.forEach((button, i) => {
+      if (!button.name.trim()) problems.push(`Name button ${i + 1}, or remove it.`);
+      if (!isCode(button.code)) {
+        problems.push(`Enter the code for ${button.name.trim() || `button ${i + 1}`}.`);
+      }
+    });
+
     this.problems.set(problems);
     if (problems.length > 0 || !rf) return null;
     return {
@@ -255,7 +546,41 @@ export class FanEditor {
       rf,
       light,
       fanOffCode: d.fanOffCode,
+      fanOffToggles: d.fanOffToggles,
       speeds: d.speeds.map((s) => ({ name: s.name.trim(), code: s.code })),
+      buttons: d.buttons.map((b) => ({
+        ...(b.id ? { id: b.id } : {}),
+        name: b.name.trim(),
+        code: b.code,
+        ...(b.icon ? { icon: b.icon } : {}),
+      })),
     };
   }
+}
+
+function describeRecording(
+  seen: number,
+  before: string,
+  same: boolean,
+  recording: string | null,
+): CodeNote {
+  const times = seen === 1 ? 'once' : seen === 2 ? 'twice' : `${seen} times`;
+  if (same) {
+    return { text: `Matches the code that was here. Heard ${times}.`, warn: false };
+  }
+  if (before !== '') {
+    return {
+      text: `Heard ${times}, and it differs from the code that was here. If the same button gives a new code on every press, the remote uses rolling codes and cannot be replayed.`,
+      warn: true,
+      recording,
+    };
+  }
+  if (seen < 3) {
+    return {
+      text: `Recorded, but only heard ${times}. Record it again: a match means it is right.`,
+      warn: true,
+      recording,
+    };
+  }
+  return { text: `Recorded. Heard ${times}.`, warn: false };
 }

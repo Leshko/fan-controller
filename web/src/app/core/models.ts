@@ -18,13 +18,26 @@ export interface FanSpeed {
   code: string;
 }
 
+/** Any other button on the remote: pressing it sends its code, nothing is tracked. */
+export interface FanButton {
+  /** Assigned by the server; absent on a button that has not been saved yet. */
+  id?: string;
+  name: string;
+  code: string;
+  /** A key from BUTTON_ICONS (fan/button-icons.ts). */
+  icon?: string;
+}
+
 export interface FanInput {
   name: string;
   rf: RfConfig;
   light: LightConfig;
   fanOffCode: string;
+  /** The off button is a power button that also turns the fan back on. */
+  fanOffToggles: boolean;
   /** Slowest first. */
   speeds: FanSpeed[];
+  buttons: FanButton[];
 }
 
 export interface FanState {
@@ -36,6 +49,7 @@ export interface FanState {
 
 export interface Fan extends FanInput {
   id: string;
+  buttons: Required<FanButton>[];
   state: FanState;
 }
 
@@ -43,7 +57,41 @@ export type FanCommand =
   | { type: 'light'; on: boolean }
   | { type: 'lightToggle' }
   | { type: 'speed'; speed: number }
-  | { type: 'power'; on: boolean };
+  | { type: 'power'; on: boolean }
+  | { type: 'button'; id: string };
+
+/** Whether a USB radio receiver is plugged into the Pi and usable. */
+export interface CaptureStatus {
+  ready: boolean;
+  receiver: 'rtl-sdr' | 'hackrf' | 'file' | null;
+  /** What the receiver calls itself over USB, when it says. */
+  device: string | null;
+  message: string;
+}
+
+export interface CodeCandidate {
+  code: string;
+  /** How many times this exact code was heard in the recording. */
+  seen: number;
+}
+
+export interface RecordResult {
+  heard: boolean;
+  strengthDb: number;
+  frequencyHz: number | null;
+  symbolUs: number | null;
+  pauseUs: number | null;
+  /** Most heard first. */
+  candidates: CodeCandidate[];
+  /** Name of the kept recording, for downloading it. */
+  recording: string | null;
+}
+
+export interface FrequencyResult {
+  found: boolean;
+  frequencyHz: number | null;
+  tried: { frequencyHz: number; strengthDb: number; heard: boolean }[];
+}
 
 export interface CommandResult {
   fan: Fan;

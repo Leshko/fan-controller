@@ -11,6 +11,7 @@ import { TransmitterService } from '../rf/transmitter.service.js';
 import type {
   CommandResult,
   Fan,
+  FanButton,
   FanCommand,
   FanInput,
   FanState,
@@ -21,6 +22,8 @@ export interface FanChange {
   /** saved: added or edited. state: only the tracked state moved. */
   kind: 'saved' | 'state' | 'removed';
   fan: Fan;
+  /** The fan as it was before an edit. */
+  previous?: Fan;
 }
 
 /** Ids the UI's routes use for something else. */
@@ -46,11 +49,13 @@ const ORIGINAL_FAN: FanInput = {
     toggleCode: '101100100100100101100100100100100101100',
   },
   fanOffCode: '101100100100100101100100100100101100100',
+  fanOffToggles: false,
   speeds: [
     { name: 'Low', code: '101100100100100101100100101100100100100' },
     { name: 'Medium', code: '101100100100100101100101100100100100100' },
     { name: 'High', code: '110110010010010010110110010010010010010' },
   ],
+  buttons: [],
 };
 
 @Injectable()
@@ -73,7 +78,12 @@ export class FansService {
     this.store = new JsonStore(paths.dataFile('fans.json'));
     const stored = this.store.load();
     if (stored) {
-      this.fans = stored.fans;
+      // Fans saved before these fields existed.
+      this.fans = stored.fans.map((fan) => ({
+        ...fan,
+        fanOffToggles: fan.fanOffToggles ?? false,
+        buttons: fan.buttons ?? [],
+      }));
     } else {
       this.fans = [];
       this.fans.push(this.build(ORIGINAL_FAN));
@@ -107,11 +117,12 @@ export class FansService {
     const existing = this.get(id);
     const fan: Fan = {
       ...input,
+      buttons: withIds(input.buttons),
       id,
       state: this.fitState(existing.state, input),
     };
     this.replace(fan);
-    await this.persist({ kind: 'saved', fan });
+    await this.persist({ kind: 'saved', fan, previous: existing });
     return fan;
   }
 
@@ -180,6 +191,14 @@ export class FansService {
           fan,
           command.on ? fan.state.lastSpeed || defaultSpeed(fan) : 0,
         );
+      case 'button': {
+        const button = fan.buttons.find((b) => b.id === command.id);
+        if (!button) {
+          throw new NotFoundException(`${fan.name} has no button "${command.id}"`);
+        }
+        // Nothing is known about what these do, so nothing is tracked.
+        return { code: button.code, state: {} };
+      }
     }
   }
 
@@ -209,13 +228,16 @@ export class FansService {
   private planSpeed(
     fan: Fan,
     speed: number,
-  ): { code: string; state: Partial<FanState> } {
+  ): { code: string | null; state: Partial<FanState> } {
     this.assertSpeed(fan, speed);
+    if (speed === 0) {
+      // A power button that toggles would start a fan that is already off.
+      const press = !fan.fanOffToggles || fan.state.speed > 0;
+      return { code: press ? fan.fanOffCode : null, state: { speed: 0 } };
+    }
     // Speed buttons are absolute, so they are always sent: pressing the
     // current speed again is harmless and repairs a missed transmission.
-    return speed === 0
-      ? { code: fan.fanOffCode, state: { speed: 0 } }
-      : { code: fan.speeds[speed - 1].code, state: { speed, lastSpeed: speed } };
+    return { code: fan.speeds[speed - 1].code, state: { speed, lastSpeed: speed } };
   }
 
   private assertSpeed(fan: Fan, speed: number): void {
@@ -237,6 +259,7 @@ export class FansService {
   private build(input: FanInput): Fan {
     return {
       ...input,
+      buttons: withIds(input.buttons),
       id: this.newId(input.name),
       state: { light: false, speed: 0, lastSpeed: 0 },
     };
@@ -253,13 +276,7 @@ export class FansService {
   }
 
   private newId(name: string): string {
-    const base =
-      name
-        .normalize('NFKD')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 48) || 'fan';
+    const base = slug(name) || 'fan';
     let id = base;
     for (let n = 2; this.isTaken(id); n++) id = `${base}-${n}`;
     return id;
@@ -293,4 +310,36 @@ export class FansService {
 /** The speed a fan that has never run turns on at: the middle one. */
 function defaultSpeed(fan: Fan): number {
   return Math.ceil(fan.speeds.length / 2);
+}
+
+function slug(name: string): string {
+  return name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+/**
+ * Gives every button an id. Ids that came back from the client are kept, so
+ * renaming a button does not orphan its Home Assistant entity; new buttons get
+ * one from their name.
+ */
+function withIds(buttons: FanInput['buttons']): FanButton[] {
+  const taken = new Set<string>();
+  const result = buttons.map(({ id, name, code, icon }) => {
+    const keep = id !== undefined && !taken.has(id);
+    if (keep) taken.add(id);
+    return { id: keep ? id : '', name, code, ...(icon ? { icon } : {}) };
+  });
+  for (const button of result) {
+    if (button.id) continue;
+    const base = slug(button.name) || 'button';
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    taken.add(id);
+    button.id = id;
+  }
+  return result;
 }

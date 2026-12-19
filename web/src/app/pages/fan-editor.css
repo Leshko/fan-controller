@@ -1,7 +1,18 @@
 form {
   display: grid;
+  /* minmax(0, …): a long unbroken word must wrap, not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   max-width: 720px;
+}
+
+.panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel p,
+.hint {
+  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -26,6 +37,25 @@ code {
   font-size: 0.875rem;
 }
 
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.find .hint {
+  flex: 1 1 220px;
+}
+
+.notice.heard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .speeds {
   display: grid;
   gap: 12px;
@@ -43,6 +73,19 @@ code {
   padding: 12px;
   border-radius: 12px;
   background: var(--surface-2);
+}
+
+.receiver {
+  font-weight: 550;
+}
+
+/* Name and icon side by side; the icon choices open under them, then the code. */
+.button-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.button-row .code {
+  grid-column: 1 / -1;
 }
 
 .speed-actions {
@@ -68,7 +111,7 @@ code {
 }
 
 @media (max-width: 520px) {
-  .speed {
+  .speed:not(.button-row) {
     grid-template-columns: 1fr;
   }
 }

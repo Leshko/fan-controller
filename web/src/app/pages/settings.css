@@ -137,6 +137,10 @@ pre {
   font-size: 0.875rem;
 }
 
+.wrap {
+  overflow-wrap: anywhere;
+}
+
 .sub {
   display: grid;
   gap: 16px;

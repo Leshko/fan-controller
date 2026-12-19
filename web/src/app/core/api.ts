@@ -2,12 +2,15 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
+  CaptureStatus,
   CommandResult,
   Fan,
   FanCommand,
   FanInput,
   FanState,
+  FrequencyResult,
   MqttStatus,
+  RecordResult,
   RfConfig,
   Settings,
   SettingsPatch,
@@ -48,6 +51,24 @@ export class Api {
   testTransmit(rf: RfConfig, code: string): Promise<{ sent: boolean }> {
     return firstValueFrom(
       this.http.post<{ sent: boolean }>('/api/rf/test', { rf, code }),
+    );
+  }
+
+  captureStatus(): Promise<CaptureStatus> {
+    return firstValueFrom(this.http.get<CaptureStatus>('/api/capture'));
+  }
+
+  /** Listens for a few seconds near `frequencyHz` and reads the code that was sent. */
+  record(frequencyHz: number): Promise<RecordResult> {
+    return firstValueFrom(
+      this.http.post<RecordResult>('/api/capture/record', { frequencyHz }),
+    );
+  }
+
+  /** Tries the common bands in turn while a remote button is held down. */
+  findFrequency(): Promise<FrequencyResult> {
+    return firstValueFrom(
+      this.http.post<FrequencyResult>('/api/capture/find-frequency', {}),
     );
   }
 

@@ -152,6 +152,50 @@ describe('Home Assistant over MQTT', () => {
     await expectTopic('homeassistant/fan/fancontroller_porch/config', '');
   });
 
+  it('offers extra buttons to Home Assistant and withdraws the ones edited away', async () => {
+    const api = request(t.app.getHttpServer());
+    const porch = {
+      name: 'Porch',
+      rf: { frequencyHz: 433_920_000, bit0Us: 300, bit1Us: 300, repeat: 3, pauseUs: 8000 },
+      light: { mode: 'none' },
+      fanOffCode: '1000',
+      speeds: [{ name: 'On', code: '1001' }],
+      buttons: [
+        { name: 'Reverse', code: '1011', icon: 'reverse' },
+        { name: '2 hour timer', code: '1101' },
+      ],
+    };
+    const { body: created } = await api.post('/api/fans').send(porch).expect(201);
+    const reverse = 'homeassistant/button/fancontroller_porch_button_reverse/config';
+    const timer = 'homeassistant/button/fancontroller_porch_button_2_hour_timer/config';
+    await eventually(() => expect(seen.get(timer)).toBeTruthy());
+
+    // A button without an icon leaves Home Assistant's default in place.
+    expect(json(timer).icon).toBeUndefined();
+    expect(json(reverse)).toMatchObject({
+      name: 'Reverse',
+      icon: 'mdi:swap-horizontal',
+      unique_id: 'fancontroller_porch_button_reverse',
+      command_topic: 'fancontroller/porch/button/reverse/press',
+      payload_press: 'PRESS',
+      availability_topic: 'fancontroller/status',
+      device: { identifiers: ['fancontroller_porch'], name: 'Porch' },
+    });
+
+    await ha.publishAsync('fancontroller/porch/button/reverse/press', 'PRESS');
+    await eventually(() => expect(t.transmitter.sent).toEqual(['1011']));
+
+    await api
+      .put('/api/fans/porch')
+      .send({ ...porch, buttons: [created.buttons[0]] })
+      .expect(200);
+    await expectTopic(timer, '');
+    expect(seen.get(reverse)).toBeTruthy();
+
+    await api.delete('/api/fans/porch').expect(204);
+    await expectTopic(reverse, '');
+  });
+
   it('announces everything again when Home Assistant restarts', async () => {
     await eventually(() =>
       expect(seen.has('homeassistant/fan/fancontroller_ceiling_fan/config')).toBe(true),
