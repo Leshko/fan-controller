@@ -78,6 +78,23 @@ node_is_new_enough() {
     [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge "$NODE_MINIMUM" ]
 }
 
+# 32-bit Raspberry Pi OS. NodeSource has no packages for it, but nodejs.org
+# publishes builds. Goes in /usr/local, leaving a packaged Node.js alone.
+install_node_armv7l() {
+  local base="https://nodejs.org/dist/latest-v$NODE_MAJOR.x" line expected name dir
+  command -v xz >/dev/null 2>&1 || apt-get install -y xz-utils
+  line="$(curl -fsSL "$base/SHASUMS256.txt" | grep -E ' node-v[0-9.]+-linux-armv7l\.tar\.xz$')" ||
+    die "Could not find a 32-bit ARM build of Node.js $NODE_MAJOR"
+  read -r expected name <<<"$line"
+  dir="$(mktemp -d)"
+  curl -fsSL "$base/$name" -o "$dir/node.tar.xz"
+  [ "$(sha256sum "$dir/node.tar.xz" | awk '{ print $1 }')" = "$expected" ] ||
+    die "The Node.js download does not match its checksum; nothing was installed"
+  tar -xJf "$dir/node.tar.xz" -C /usr/local --strip-components=1 --no-same-owner \
+    --exclude='*/CHANGELOG.md' --exclude='*/README.md' --exclude='*/LICENSE'
+  rm -rf "$dir"
+}
+
 install_node() {
   say "Installing Node.js $NODE_MAJOR"
   case "$(uname -m)" in
@@ -93,13 +110,24 @@ install_node() {
         tar -xJ -C /usr/local --strip-components=1 --no-same-owner \
           --exclude='*/CHANGELOG.md' --exclude='*/README.md' --exclude='*/LICENSE'
       ;;
+    armv7l | armv8l)
+      install_node_armv7l
+      ;;
     *)
+      # A 64-bit kernel with a 32-bit system, as Raspberry Pi OS can be.
+      if [ "$(dpkg --print-architecture 2>/dev/null)" = armhf ]; then
+        install_node_armv7l
+        hash -r
+        node_is_new_enough || die "Node.js did not install correctly"
+        return
+      fi
       command -v apt-get >/dev/null 2>&1 ||
         die "Install Node.js $NODE_MINIMUM or newer, then run this again"
       curl -fsSL "https://deb.nodesource.com/setup_$NODE_MAJOR.x" | bash -
       apt-get install -y nodejs
       ;;
   esac
+  hash -r
   node_is_new_enough || die "Node.js did not install correctly"
 }
 
