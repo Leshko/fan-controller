@@ -25,6 +25,38 @@ export interface CaptureStatus {
   device: string | null;
   /** What is plugged in, or what to do about it not being usable. */
   message: string;
+  /** Following the real remote; null when no fan asks for it. */
+  listening: ListeningStatus | null;
+}
+
+/** The receiver left listening for remotes, so the tracked state follows them. */
+export interface ListeningStatus {
+  /** True while the receiver is listening. */
+  active: boolean;
+  /** Where it is tuned; null while it is not listening. */
+  frequencyHz: number | null;
+  /** The fans whose remotes it can hear there. */
+  fanIds: string[];
+  /** Fans that ask for it but transmit too far from that frequency. */
+  outOfRangeFanIds: string[];
+  /** Why it is not listening although a fan asks for it. */
+  problem: string | null;
+  lastHeard: { fanId: string; what: string; at: string } | null;
+}
+
+/** Whoever keeps the receiver busy between recordings, and must let go for one. */
+export interface ReceiverGuest {
+  pause(): Promise<void>;
+  resume(): void;
+}
+
+/** How to get a continuous stream of samples out of the plugged-in receiver. */
+export interface StreamPlan {
+  tool: string;
+  args: string[];
+  format: IqFormat;
+  /** How far apart two remotes may be for one stream to take in both. */
+  spanHz: number;
 }
 
 export interface RecordResult {
@@ -61,6 +93,8 @@ interface UsbReceiver {
   sampleRate: number;
   signed: boolean;
   args: (centreHz: number, samples: number) => string[];
+  /** The same, but going on until the tool is stopped. */
+  streamArgs: (centreHz: number) => string[];
 }
 
 const RECEIVERS: Record<'rtl-sdr' | 'hackrf', UsbReceiver> = {
@@ -77,6 +111,13 @@ const RECEIVERS: Record<'rtl-sdr' | 'hackrf', UsbReceiver> = {
       '-n', String(samples),
       '-',
     ],
+    // Small blocks, so a press is heard within a few hundredths of a second.
+    streamArgs: (centreHz) => [
+      '-f', String(centreHz),
+      '-s', '1000000',
+      '-b', '65536',
+      '-',
+    ],
   },
   hackrf: {
     name: 'HackRF',
@@ -90,6 +131,14 @@ const RECEIVERS: Record<'rtl-sdr' | 'hackrf', UsbReceiver> = {
       '-f', String(centreHz),
       '-s', '2000000',
       '-n', String(samples),
+      '-a', '0',
+      '-l', '24',
+      '-g', '20',
+    ],
+    streamArgs: (centreHz) => [
+      '-r', '-',
+      '-f', String(centreHz),
+      '-s', '2000000',
       '-a', '0',
       '-l', '24',
       '-g', '20',
@@ -154,6 +203,10 @@ export class CaptureService implements OnModuleInit, OnModuleDestroy {
   private watcher?: NodeJS.Timeout;
   /** The status open pages were last told about. */
   private told = '';
+  private logged = '';
+  private listening: ListeningStatus | null = null;
+  /** Set by the listener for remotes, which holds the receiver between recordings. */
+  guest: ReceiverGuest | null = null;
 
   recorder: Recorder = run;
   usbDevicesDir = '/sys/bus/usb/devices';
@@ -183,11 +236,44 @@ export class CaptureService implements OnModuleInit, OnModuleDestroy {
     const now = JSON.stringify(status);
     if (now === this.told) return;
     this.told = now;
-    this.logger.log(status.message);
+    if (status.message !== this.logged) {
+      this.logged = status.message;
+      this.logger.log(status.message);
+    }
     this.events.emit('capture', status);
   }
 
   status(): CaptureStatus {
+    return { ...this.receiverStatus(), listening: this.listening };
+  }
+
+  /** Records what the listener for remotes is doing and tells open pages. */
+  setListening(listening: ListeningStatus | null): void {
+    this.listening = listening;
+    this.checkForChange();
+  }
+
+  /**
+   * How to stream samples from just below `targetHz` upwards, or null when
+   * there is no receiver to stream from.
+   */
+  streamPlan(targetHz: number): StreamPlan | null {
+    const status = this.receiverStatus();
+    if (!status.ready || status.receiver === null || status.receiver === 'file') {
+      return null;
+    }
+    const receiver = RECEIVERS[status.receiver];
+    return {
+      tool: receiver.tool,
+      // Tuned a little to one side: receivers have a false signal at dead centre.
+      args: receiver.streamArgs(targetHz - receiver.sampleRate / 8),
+      format: { sampleRate: receiver.sampleRate, signed: receiver.signed },
+      // From an eighth to three eighths of the sample rate above the tuning.
+      spanHz: receiver.sampleRate / 4,
+    };
+  }
+
+  private receiverStatus(): Omit<CaptureStatus, 'listening'> {
     if (this.replayFile) {
       return existsSync(this.replayFile)
         ? {
@@ -297,9 +383,12 @@ export class CaptureService implements OnModuleInit, OnModuleDestroy {
     if (this.busy) throw new ConflictException('Already listening - wait for it to finish');
     this.busy = true;
     try {
+      // Whatever is following the remotes has to let go of the receiver first.
+      await this.guest?.pause();
       return await work();
     } finally {
       this.busy = false;
+      this.guest?.resume();
     }
   }
 

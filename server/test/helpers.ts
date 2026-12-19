@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { RadioActivity } from '../src/rf/radio-activity.js';
 import type { RfConfig } from '../src/rf/rf.schemas.js';
 import { TransmitterService } from '../src/rf/transmitter.service.js';
 
@@ -13,11 +14,16 @@ export class FakeTransmitter {
   readonly sent: string[] = [];
   /** Set to make the next transmissions fail. */
   failWith: Error | null = null;
+  /** As the real transmitter does, says when the app is on the air. */
+  activity: RadioActivity | null = null;
 
   send(_rf: RfConfig, code: string): Promise<{ sent: boolean }> {
     if (this.failWith) return Promise.reject(this.failWith);
-    this.sent.push(code);
-    return Promise.resolve({ sent: true });
+    const transmit = () => {
+      this.sent.push(code);
+      return Promise.resolve({ sent: true });
+    };
+    return this.activity ? this.activity.during(transmit) : transmit();
   }
 }
 
@@ -60,6 +66,7 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
+  transmitter.activity = app.get(RadioActivity);
 
   return {
     app,

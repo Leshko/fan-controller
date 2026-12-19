@@ -79,6 +79,31 @@ code {
   font-weight: 550;
 }
 
+.following {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.following .pip {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.following .pip.ok {
+  background: var(--ok);
+}
+
+.following .pip.bad {
+  background: var(--danger);
+}
+
 /* Name and icon side by side; the icon choices open under them, then the code. */
 .button-row {
   grid-template-columns: minmax(0, 1fr) auto;

@@ -347,6 +347,35 @@
       </div>
     </section>
 
+    <section class="panel">
+      <h2>Keep in step with the remote</h2>
+      <label class="check">
+        <input type="checkbox" name="followRemote" [(ngModel)]="draft.followRemote" />
+        <span>
+          Listen for this fan’s remote
+          <small>
+            When someone uses the real remote, the USB receiver hears it and the
+            app updates what it shows, here and in Home Assistant, without
+            sending anything. What the app itself sends is ignored. The receiver
+            has to stay plugged into the Pi.
+          </small>
+        </span>
+      </label>
+      @if (following(); as f) {
+        <p class="following" [class.bad]="!f.ok" role="status">
+          <span class="pip" [class.ok]="f.ok" [class.bad]="!f.ok"></span>
+          <span>{{ f.text }}</span>
+        </p>
+      } @else if (draft.followRemote) {
+        <p class="hint">Listening starts when the fan is saved.</p>
+      }
+      <p class="hint">
+        A press that is missed (out of range, or two remotes at once) leaves the
+        app out of step, so <strong>Advanced → Sync state</strong> on the fan
+        stays the way to put it right.
+      </p>
+    </section>
+
     @if (problems().length > 0) {
       <div class="notice error" role="alert">
         @for (problem of problems(); track problem) {

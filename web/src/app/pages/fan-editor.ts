@@ -47,6 +47,7 @@ interface Draft {
   fanOffToggles: boolean;
   speeds: CodeRow[];
   buttons: (CodeRow & { id?: string; icon?: string })[];
+  followRemote: boolean;
 }
 
 /** The codes that have a fixed place in the form. */
@@ -84,6 +85,7 @@ function blankDraft(): Draft {
       { name: 'High', code: '' },
     ],
     buttons: [],
+    followRemote: false,
   };
 }
 
@@ -103,6 +105,7 @@ function draftFrom(fan: FanInput): Draft {
     fanOffToggles: fan.fanOffToggles,
     speeds: fan.speeds.map((s) => ({ ...s })),
     buttons: fan.buttons.map((b) => ({ ...b })),
+    followRemote: fan.followRemote,
   };
 }
 
@@ -150,6 +153,38 @@ export class FanEditor {
   protected readonly receiverBusy = computed(
     () => this.listeningTo() !== null || this.finding(),
   );
+  /**
+   * What the receiver is doing about this fan's remote, as last saved: null
+   * when the fan does not ask to be followed (or is not saved yet).
+   */
+  protected readonly following = computed<{ text: string; ok: boolean } | null>(() => {
+    const id = this.id();
+    const fan = id ? this.store.fan(id) : undefined;
+    const listening = this.store.receiver()?.listening;
+    if (!fan?.followRemote || !listening) return null;
+    const mhz = listening.frequencyHz === null ? '' : `${listening.frequencyHz / 1e6} MHz`;
+    if (listening.fanIds.includes(fan.id)) {
+      const heard = listening.lastHeard;
+      const last =
+        heard?.fanId === fan.id
+          ? ` Last heard: ${heard.what}, ${new Date(heard.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
+          : ' Nothing heard from the remote yet.';
+      return { text: `Listening near ${mhz}.${last}`, ok: true };
+    }
+    if (listening.outOfRangeFanIds.includes(fan.id)) {
+      const others = listening.fanIds
+        .map((other) => this.store.fan(other)?.name ?? other)
+        .join(', ');
+      return {
+        text: `Not listening for this fan. The receiver is following ${others} near ${mhz}, and one receiver can only follow one frequency at a time.`,
+        ok: false,
+      };
+    }
+    return {
+      text: `Not listening: ${listening.problem ?? 'the receiver is busy at the moment.'}`,
+      ok: false,
+    };
+  });
   protected readonly notes = signal(new Map<CodeSlot, CodeNote>());
   protected readonly measured = signal<Measured | null>(null);
   /** Everything heard so far, per code, so the buttons can be told apart. */
@@ -248,6 +283,7 @@ export class FanEditor {
         receiver: null,
         device: null,
         message: errorText(error),
+        listening: this.receiver()?.listening ?? null,
       });
     } finally {
       this.checkingReceiver.set(false);
@@ -554,6 +590,7 @@ export class FanEditor {
         code: b.code,
         ...(b.icon ? { icon: b.icon } : {}),
       })),
+      followRemote: d.followRemote,
     };
   }
 }

@@ -48,6 +48,26 @@ export class SettingsPage {
     () => STEP_TEXT[this.store.update()?.step ?? 'idle'] ?? null,
   );
 
+  /** What the receiver is doing about the fans that follow their remotes. */
+  protected readonly following = computed(() => {
+    const listening = this.store.receiver()?.listening;
+    if (!listening) return null;
+    const names = (ids: string[]) =>
+      ids.map((id) => this.store.fan(id)?.name ?? id).join(', ');
+    const heard = listening.lastHeard;
+    return {
+      active: listening.active,
+      frequency:
+        listening.frequencyHz === null ? null : `${listening.frequencyHz / 1e6} MHz`,
+      fans: names(listening.fanIds),
+      outOfRange: names(listening.outOfRangeFanIds),
+      problem: listening.problem,
+      lastHeard: heard
+        ? { what: `${names([heard.fanId])}: ${heard.what}`, at: heard.at }
+        : null,
+    };
+  });
+
   constructor() {
     void this.load();
   }

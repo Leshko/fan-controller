@@ -87,6 +87,12 @@ details > * + * {
   cursor: pointer;
 }
 
+h3 {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 dl {
   display: grid;
   gap: 6px;

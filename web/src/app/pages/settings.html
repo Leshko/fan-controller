@@ -153,8 +153,10 @@
       <h2>USB receiver</h2>
       <p>
         A USB radio receiver (an RTL-SDR or a HackRF) plugged into the Pi records
-        a remote’s codes when adding or editing a fan. It is only needed while
-        recording, and is noticed within a few seconds of being plugged in.
+        a remote’s codes when adding or editing a fan, and is noticed within a few
+        seconds of being plugged in. Left plugged in, it can also listen for the
+        real remotes, so the app keeps up when someone uses one: turn that on
+        for a fan under <strong>Edit → Keep in step with the remote</strong>.
       </p>
       @if (store.receiver(); as receiver) {
         <app-receiver-status class="state" />
@@ -170,6 +172,42 @@
           <p class="notice error">{{ receiver.message }}</p>
         } @else if (receiver.receiver === 'file') {
           <p class="muted small wrap">{{ receiver.message }}</p>
+        }
+        @if (following(); as f) {
+          <h3>Following the remotes</h3>
+          @if (f.active) {
+            <dl>
+              <div>
+                <dt>Listening near</dt>
+                <dd>{{ f.frequency }}</dd>
+              </div>
+              <div>
+                <dt>Fans</dt>
+                <dd>{{ f.fans }}</dd>
+              </div>
+              <div>
+                <dt>Last heard</dt>
+                <dd>
+                  @if (f.lastHeard; as heard) {
+                    {{ heard.what }}, {{ heard.at | date: 'MMM d, h:mm a' }}
+                  } @else {
+                    Nothing yet
+                  }
+                </dd>
+              </div>
+            </dl>
+            @if (f.outOfRange) {
+              <p class="notice error">
+                Not listening for {{ f.outOfRange }}: one receiver follows one
+                frequency at a time, and that remote transmits too far from
+                {{ f.frequency }}.
+              </p>
+            }
+          } @else {
+            <p class="notice error">
+              Not listening: {{ f.problem ?? 'the receiver is busy at the moment.' }}
+            </p>
+          }
         }
       }
     </section>

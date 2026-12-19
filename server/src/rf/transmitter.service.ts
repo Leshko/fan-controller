@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { execFile } from 'node:child_process';
 import { SettingsService } from '../settings/settings.service.js';
+import { RadioActivity } from './radio-activity.js';
 import type { RfConfig } from './rf.schemas.js';
 
 export interface TransmitResult {
@@ -37,7 +38,10 @@ export class TransmitterService {
   private queue: Promise<unknown> = Promise.resolve();
   runner: Runner = run;
 
-  constructor(private readonly settings: SettingsService) {}
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly activity: RadioActivity,
+  ) {}
 
   send(rf: RfConfig, code: string): Promise<TransmitResult> {
     const result = this.queue.then(() => this.transmit(rf, code));
@@ -70,7 +74,9 @@ export class TransmitterService {
       ? ['sudo', ['-n', sendookPath, ...args]]
       : [sendookPath, args];
     try {
-      await this.runner(file, fileArgs);
+      // A receiver listening for the remote hears this too, and must not
+      // take it for someone pressing a button.
+      await this.activity.during(() => this.runner(file, fileArgs));
       this.logger.log(`Sent ${code} at ${rf.frequencyHz} Hz`);
       return { sent: true };
     } catch (error) {

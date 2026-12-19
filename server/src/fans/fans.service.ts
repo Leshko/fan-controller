@@ -15,6 +15,7 @@ import type {
   FanCommand,
   FanInput,
   FanState,
+  RemoteControl,
   SyncState,
 } from './fans.schemas.js';
 
@@ -56,6 +57,7 @@ const ORIGINAL_FAN: FanInput = {
     { name: 'High', code: '110110010010010010110110010010010010010' },
   ],
   buttons: [],
+  followRemote: false,
 };
 
 @Injectable()
@@ -83,6 +85,7 @@ export class FansService {
         ...fan,
         fanOffToggles: fan.fanOffToggles ?? false,
         buttons: fan.buttons ?? [],
+        followRemote: fan.followRemote ?? false,
       }));
     } else {
       this.fans = [];
@@ -171,6 +174,35 @@ export class FansService {
         if (sync.speed > 0) state.lastSpeed = sync.speed;
       }
       return this.setState(id, state);
+    });
+  }
+
+  /**
+   * Someone pressed a button on the real remote: the fan has already acted, so
+   * nothing is sent and the tracked state follows it.
+   */
+  pressedOnRemote(id: string, control: RemoteControl): Promise<Fan> {
+    return this.exclusive(async () => {
+      const fan = this.get(id);
+      switch (control.kind) {
+        case 'lightToggle':
+          return this.setState(id, { light: !fan.state.light });
+        case 'light':
+          return this.setState(id, { light: control.on });
+        case 'speed':
+          this.assertSpeed(fan, control.speed);
+          return this.setState(id, { speed: control.speed, lastSpeed: control.speed });
+        case 'off':
+          // A power button that toggles starts a fan that was off.
+          return this.setState(id, {
+            speed:
+              fan.fanOffToggles && fan.state.speed === 0
+                ? fan.state.lastSpeed || defaultSpeed(fan)
+                : 0,
+          });
+        case 'button':
+          return fan;
+      }
     });
   }
 

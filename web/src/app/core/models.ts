@@ -38,6 +38,8 @@ export interface FanInput {
   /** Slowest first. */
   speeds: FanSpeed[];
   buttons: FanButton[];
+  /** Listen for the real remote with the USB receiver and follow what it does. */
+  followRemote: boolean;
 }
 
 export interface FanState {
@@ -67,6 +69,21 @@ export interface CaptureStatus {
   /** What the receiver calls itself over USB, when it says. */
   device: string | null;
   message: string;
+  /** Following the real remotes; null when no fan asks for it. */
+  listening: ListeningStatus | null;
+}
+
+export interface ListeningStatus {
+  active: boolean;
+  /** Where the receiver is tuned; null while it is not listening. */
+  frequencyHz: number | null;
+  /** The fans whose remotes it can hear there. */
+  fanIds: string[];
+  /** Fans that ask for it but transmit too far from that frequency. */
+  outOfRangeFanIds: string[];
+  /** Why it is not listening although a fan asks for it. */
+  problem: string | null;
+  lastHeard: { fanId: string; what: string; at: string } | null;
 }
 
 export interface CodeCandidate {

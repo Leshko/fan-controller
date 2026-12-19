@@ -89,6 +89,7 @@ describe('recording a remote', () => {
         receiver: 'rtl-sdr',
         device: null,
         message: 'RTL-SDR connected.',
+        listening: null,
       });
     });
 
@@ -123,6 +124,7 @@ describe('recording a remote', () => {
             receiver: 'rtl-sdr',
             device: 'Realtek RTL2838UHIDIR',
             message: 'RTL-SDR connected.',
+            listening: null,
           },
         },
         {

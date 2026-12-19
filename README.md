@@ -134,6 +134,35 @@ original remote, the app's idea of on/off is now upside down. Open **Advanced**
 on the fan and set *Light is really* to what you see. Nothing is transmitted;
 Home Assistant is updated too.
 
+### Following the real remote
+
+To stop that happening in the first place, leave the USB receiver plugged into
+the Pi and tick **Listen for this fan's remote** at the bottom of the fan's
+**Edit** page. The receiver then listens around the clock. When someone presses
+a button on the remote, the app recognises the code and moves its own state
+along (light, speed, off) without transmitting anything, and Home Assistant
+follows. It is off for every fan until you turn it on.
+
+- What the app itself sends is ignored: the receiver hears those codes too, but
+  anything heard while the app is on the air (and for a second after) is not
+  counted as a press.
+- A button held down counts once.
+- The fan's **Edit** page and **Settings → USB receiver** show whether the
+  receiver is listening, on which frequency, and what it last heard.
+- One receiver listens on one frequency at a time, about 250 kHz wide. Fans
+  whose remotes share a frequency are all followed; a fan on another band
+  (say 433.92 MHz beside one on 303.9 MHz) is not, and the app says which. It
+  picks the frequency that covers the most fans, the first fan winning a tie.
+- Recording a code or *Find frequency* borrows the receiver for a few seconds
+  and listening carries on afterwards.
+- It only knows the buttons it has codes for, and only the ones it tracks:
+  the light, off and the speeds. *Other buttons* are recognised but change
+  nothing.
+
+A press the receiver does not hear (remote out of range of the Pi, two remotes
+at once) still leaves a toggle light out of step, so *Advanced* above remains
+the way to put it right.
+
 ## Updates
 
 Updates come from this repository's GitHub Releases.

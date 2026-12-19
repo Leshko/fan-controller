@@ -96,6 +96,11 @@ export const fanInputSchema = z.object({
     .min(1, 'Add at least one speed')
     .max(MAX_SPEEDS),
   buttons: z.array(buttonSchema).max(MAX_BUTTONS).default([]),
+  /**
+   * Listen for the real remote with the USB receiver and move the tracked
+   * state along with it, so a press on the remote is not missed.
+   */
+  followRemote: z.boolean().default(false),
 });
 
 export type FanInput = z.infer<typeof fanInputSchema>;
@@ -146,6 +151,18 @@ export const syncStateSchema = z
   .refine((value) => Object.keys(value).length > 0, 'Nothing to sync');
 
 export type SyncState = z.infer<typeof syncStateSchema>;
+
+/** A button of the real remote, as far as the app knows what it does. */
+export type RemoteControl =
+  /** One button that flips the light. */
+  | { kind: 'lightToggle' }
+  | { kind: 'light'; on: boolean }
+  /** The fan's off button, or its power button when that toggles. */
+  | { kind: 'off' }
+  /** 1..n, an index into speeds. */
+  | { kind: 'speed'; speed: number }
+  /** One of the other buttons: nothing is tracked for these. */
+  | { kind: 'button'; id: string };
 
 export interface CommandResult {
   fan: Fan;
