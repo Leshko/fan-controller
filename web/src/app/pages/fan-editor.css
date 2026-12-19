@@ -1,0 +1,74 @@
+form {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+}
+
+h1 {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.speeds {
+  display: grid;
+  gap: 12px;
+}
+
+.speeds-title {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.speed {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) 1fr;
+  gap: 10px 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.speed-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.add {
+  justify-self: start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+@media (max-width: 520px) {
+  .speed {
+    grid-template-columns: 1fr;
+  }
+}

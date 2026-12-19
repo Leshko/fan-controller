@@ -1,0 +1,176 @@
+.controls {
+  display: grid;
+  gap: 14px;
+}
+
+.controls.busy {
+  cursor: progress;
+}
+
+/* ---- Light ---- */
+
+.light {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.light svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.light .name {
+  font-weight: 600;
+}
+
+.light .value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.light.on {
+  background: var(--light-bg);
+  border-color: var(--light);
+}
+
+.light.on svg {
+  stroke: var(--light-ink);
+}
+
+.light.on svg path:first-child {
+  fill: var(--light);
+}
+
+.light.on .value {
+  color: var(--light-ink);
+  font-weight: 600;
+}
+
+.light:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.light.on:hover:not(:disabled) {
+  border-color: var(--light-ink);
+}
+
+.light:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* ---- Speed ---- */
+
+.group {
+  display: grid;
+  gap: 6px;
+}
+
+.group-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ---- Advanced ---- */
+
+.advanced-toggle {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.advanced-toggle:hover {
+  color: var(--text);
+}
+
+.advanced-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+
+.advanced-toggle svg.open {
+  transform: rotate(90deg);
+}
+
+.sync {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  /* Dashed: these controls only edit what the app remembers. */
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+}
+
+.sync p {
+  margin: 0;
+}
+
+.sync-title {
+  font-weight: 600;
+}
+
+.sync-help,
+.sync-note {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.sync-help strong {
+  color: var(--text);
+}
+
+.sync-row {
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light,
+  .advanced-toggle svg {
+    transition: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .advanced-toggle {
+    min-height: 44px;
+    padding-right: 12px;
+  }
+}

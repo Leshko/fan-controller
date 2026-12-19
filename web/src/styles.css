@@ -1,0 +1,353 @@
+/* Tokens and the handful of controls every page shares. */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --border: #dcdfe5;
+  --border-strong: #b6bcc7;
+  --text: #171b22;
+  --muted: #5a6372;
+
+  /* Controls: selected segments, primary buttons, links. */
+  --accent: #0b6b62;
+  --accent-ink: #ffffff;
+  --accent-soft: #e0f1ef;
+
+  /* A running fan and a lit light each get their own colour. */
+  --fan: #0f8a7e;
+  --light: #f4b62a;
+  --light-bg: #fff6dc;
+  --light-ink: #7a5200;
+
+  --danger: #b42b2b;
+  --danger-soft: #fbe9e9;
+  --ok: #1a7f43;
+
+  --radius: 16px;
+  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1114;
+    --surface: #171b20;
+    --surface-2: #1f242b;
+    --border: #2a313a;
+    --border-strong: #4a5462;
+    --text: #e9ecf1;
+    --muted: #9ba5b3;
+
+    --accent: #47c9bb;
+    --accent-ink: #06231f;
+    --accent-soft: #14312e;
+
+    --fan: #47c9bb;
+    --light: #ffcd4d;
+    --light-bg: #33290f;
+    --light-ink: #ffd971;
+
+    --danger: #ff8078;
+    --danger-soft: #3a1b1a;
+    --ok: #5fd38d;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  /* Keep clear of a phone's notch and home indicator. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--bg);
+  color: var(--text);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---- Buttons ---- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.btn.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+.btn.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.btn.quiet:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.btn.small {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 0.875rem;
+}
+
+/* ---- Segmented choice (fan speed, on/off) ---- */
+
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.seg button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.seg button:hover:not(:disabled):not(.active) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.seg button.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.seg button:disabled {
+  cursor: progress;
+}
+
+.seg.small button {
+  min-height: 36px;
+  font-size: 0.875rem;
+}
+
+/* ---- Form fields ---- */
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.field > span,
+.field > label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+input[type='text'],
+input[type='number'],
+input[type='password'],
+input[type='url'],
+select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+textarea.code {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  /* 16px: anything smaller makes iOS zoom the page when the field is tapped. */
+  font: 1rem/1.5 ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  /* A code is one long run of digits: wrap it so all of it is visible on a phone. */
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  resize: none;
+  field-sizing: content;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.check small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* ---- Panels ---- */
+
+.panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.panel > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.9375rem;
+}
+
+.notice.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---- Touch screens ---- */
+
+button,
+a,
+summary,
+label {
+  /* No double-tap-to-zoom delay on controls. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse) {
+  /* Fingers need about 44px, whatever the control looks like on a desktop. */
+  .btn,
+  .btn.small {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .seg.small button {
+    min-height: 44px;
+  }
+
+  /* Padding, not flex: flex would drop the disclosure arrow. */
+  summary {
+    padding-block: 11px;
+  }
+}

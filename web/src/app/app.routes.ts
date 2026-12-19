@@ -1,0 +1,40 @@
+import { Routes } from '@angular/router';
+import { Shell } from './shell/shell';
+
+export const routes: Routes = [
+  // The link you hand to someone: one fan, its controls, nothing else.
+  {
+    path: 'fan/:id',
+    title: 'Fan',
+    loadComponent: () => import('./pages/fan-page').then((m) => m.FanPage),
+  },
+  // Everything else sits inside the shell with its navigation.
+  {
+    path: '',
+    component: Shell,
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Fans',
+        loadComponent: () => import('./pages/dashboard').then((m) => m.Dashboard),
+      },
+      {
+        path: 'fans/new',
+        title: 'Add a fan',
+        loadComponent: () => import('./pages/fan-editor').then((m) => m.FanEditor),
+      },
+      {
+        path: 'fans/:id/edit',
+        title: 'Edit fan',
+        loadComponent: () => import('./pages/fan-editor').then((m) => m.FanEditor),
+      },
+      {
+        path: 'settings',
+        title: 'Settings',
+        loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),
+      },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

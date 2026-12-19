@@ -1,0 +1,259 @@
+<h1>Settings</h1>
+
+@if (loadError(); as error) {
+  <p class="notice error" role="alert">{{ error }}</p>
+} @else if (!loaded() || !settings) {
+  <p class="muted">Loading…</p>
+} @else {
+  <div class="sections">
+    <!-- Home Assistant -->
+    <form class="panel" (ngSubmit)="saveMqtt()">
+      <h2>Home Assistant (MQTT)</h2>
+      <p>
+        Every fan appears in Home Assistant by itself as a fan and a light, through
+        MQTT discovery. Point this at the broker Home Assistant uses.
+      </p>
+
+      @if (store.mqtt(); as mqtt) {
+        <p class="state">
+          @if (!mqtt.enabled) {
+            <span class="pip"></span> Off
+          } @else if (mqtt.connected) {
+            <span class="pip ok"></span> Connected
+          } @else {
+            <span class="pip bad"></span>
+            Not connected{{ mqtt.error ? ': ' + mqtt.error : '' }}
+          }
+        </p>
+      }
+
+      <label class="check">
+        <input type="checkbox" name="mqttEnabled" [(ngModel)]="settings.mqtt.enabled" />
+        <span>Connect to an MQTT broker</span>
+      </label>
+
+      <label class="field">
+        <span>Broker address</span>
+        <input
+          type="text"
+          name="mqttUrl"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="mqtt://192.168.1.10:1883"
+          [(ngModel)]="settings.mqtt.url"
+        />
+      </label>
+
+      <div class="cols">
+        <label class="field">
+          <span>Username</span>
+          <input
+            type="text"
+            name="mqttUsername"
+            autocomplete="off"
+            placeholder="None"
+            [(ngModel)]="settings.mqtt.username"
+          />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input
+            type="password"
+            name="mqttPassword"
+            autocomplete="new-password"
+            [placeholder]="settings.mqtt.hasPassword ? 'Saved. Type to replace it' : 'None'"
+            [(ngModel)]="mqttPassword"
+          />
+          @if (settings.mqtt.hasPassword) {
+            <small>
+              <button type="button" class="linklike" (click)="clearMqttPassword()">
+                Remove the saved password
+              </button>
+            </small>
+          }
+        </label>
+      </div>
+
+      <details>
+        <summary>Topics and links</summary>
+        <div class="cols">
+          <label class="field">
+            <span>Base topic</span>
+            <input type="text" name="baseTopic" [(ngModel)]="settings.mqtt.baseTopic" />
+            <small>Commands and state live under this.</small>
+          </label>
+          <label class="field">
+            <span>Discovery prefix</span>
+            <input
+              type="text"
+              name="discoveryPrefix"
+              [(ngModel)]="settings.mqtt.discoveryPrefix"
+            />
+            <small>Home Assistant’s default is “homeassistant”.</small>
+          </label>
+        </div>
+        <label class="field">
+          <span>This controller’s address</span>
+          <input
+            type="text"
+            name="publicUrl"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="http://fanpi.local:3000"
+            [(ngModel)]="settings.publicUrl"
+          />
+          <small>
+            Optional. Adds a link from each device in Home Assistant to its page here.
+          </small>
+        </label>
+      </details>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" [disabled]="saving() !== null">Save</button>
+      </div>
+    </form>
+
+    <!-- Radio -->
+    <form class="panel" (ngSubmit)="saveRadio()">
+      <h2>Radio</h2>
+      <p>Codes are transmitted with rpitx’s <code>sendook</code> on the Pi.</p>
+
+      <label class="field">
+        <span>Path to sendook</span>
+        <input
+          type="text"
+          name="sendookPath"
+          autocomplete="off"
+          spellcheck="false"
+          [(ngModel)]="settings.rf.sendookPath"
+        />
+      </label>
+      <label class="check">
+        <input type="checkbox" name="useSudo" [(ngModel)]="settings.rf.useSudo" />
+        <span>
+          Run it with sudo
+          <small>rpitx needs root. The installer allows this one command without a password.</small>
+        </span>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="dryRun" [(ngModel)]="settings.rf.dryRun" />
+        <span>
+          Dry run
+          <small>Log what would be sent instead of transmitting. For trying things off the Pi.</small>
+        </span>
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" [disabled]="saving() !== null">Save</button>
+      </div>
+    </form>
+
+    <!-- Updates -->
+    <section class="panel">
+      <h2>Software update</h2>
+      @if (store.update(); as update) {
+        <dl>
+          <div>
+            <dt>Installed</dt>
+            <dd>{{ update.currentVersion }}</dd>
+          </div>
+          <div>
+            <dt>Newest</dt>
+            <dd>
+              {{ update.latestVersion ?? 'Not checked yet' }}
+              @if (update.lastChecked) {
+                <span class="muted">· checked {{ update.lastChecked | date: 'short' }}</span>
+              }
+            </dd>
+          </div>
+        </dl>
+
+        @if (update.rolledBackFrom) {
+          <p class="notice error">
+            Version {{ update.rolledBackFrom }} would not start, so the controller went back
+            to {{ update.currentVersion }}.
+          </p>
+        }
+        @if (stepText(); as text) {
+          <p class="notice" role="status">{{ text }}</p>
+        }
+        @if (update.error) {
+          <p class="notice error" role="alert">{{ update.error }}</p>
+        }
+        @if (update.updateAvailable && update.releaseNotes) {
+          <div class="notes">
+            <p class="notes-title">What’s new in {{ update.latestVersion }}</p>
+            <pre>{{ update.releaseNotes }}</pre>
+          </div>
+        }
+        @if (!update.canInstall) {
+          <p class="muted small">
+            This copy is running from source, so it can check for updates but not install
+            them. Installs made with <code>deploy/install.sh</code> update from here.
+          </p>
+        }
+
+        <div class="actions">
+          @if (update.updateAvailable && update.canInstall) {
+            <button
+              type="button"
+              class="btn primary"
+              [disabled]="updateBusy()"
+              (click)="install()"
+            >
+              Install {{ update.latestVersion }}
+            </button>
+          }
+          <button type="button" class="btn" [disabled]="updateBusy()" (click)="check()">
+            Check for updates
+          </button>
+        </div>
+      }
+
+      <form class="sub" (ngSubmit)="saveUpdates()">
+        <label class="check">
+          <input type="checkbox" name="autoUpdate" [(ngModel)]="settings.update.autoUpdate" />
+          <span>
+            Install updates automatically
+            <small>Checks every few hours. Fans keep their settings; the restart takes seconds.</small>
+          </span>
+        </label>
+        <div class="cols">
+          <label class="field">
+            <span>GitHub repository</span>
+            <input
+              type="text"
+              name="repo"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="owner/name"
+              [(ngModel)]="settings.update.repo"
+            />
+          </label>
+          <label class="field">
+            <span>Access token</span>
+            <input
+              type="password"
+              name="token"
+              autocomplete="new-password"
+              [placeholder]="settings.update.hasToken ? 'Saved. Type to replace it' : 'Only for a private repository'"
+              [(ngModel)]="githubToken"
+            />
+            @if (settings.update.hasToken) {
+              <small>
+                <button type="button" class="linklike" (click)="clearToken()">
+                  Remove the saved token
+                </button>
+              </small>
+            } @else {
+              <small>A fine-grained token with read-only “Contents” access to the repository.</small>
+            }
+          </label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" [disabled]="saving() !== null">Save</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

@@ -1,0 +1,145 @@
+h1 {
+  margin-bottom: 16px;
+}
+
+.sections {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text) !important;
+  font-weight: 550;
+}
+
+.pip {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.pip.ok {
+  background: var(--ok);
+}
+
+.pip.bad {
+  background: var(--danger);
+}
+
+details {
+  display: grid;
+}
+
+summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+details[open] summary {
+  margin-bottom: 12px;
+}
+
+@media (pointer: coarse) {
+  /* A finger-sized target; padding keeps the disclosure arrow. */
+  summary {
+    padding: 11px 0;
+  }
+}
+
+details > * + * {
+  margin-top: 14px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 8px;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+dd .muted {
+  font-weight: 400;
+}
+
+.notes {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.notes-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+pre {
+  margin: 0;
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.sub {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}

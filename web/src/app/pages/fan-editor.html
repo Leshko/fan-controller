@@ -1,0 +1,224 @@
+@if (missing()) {
+  <div class="panel">
+    <h2>There is no such fan</h2>
+    <p>It may have been removed.</p>
+    <a class="btn" routerLink="/">Back to fans</a>
+  </div>
+} @else if (!ready()) {
+  <p class="muted">Loading…</p>
+} @else {
+  <form (ngSubmit)="save()" novalidate>
+    <h1>{{ id() ? 'Edit ' + (draft.name || 'fan') : 'Add a fan' }}</h1>
+
+    <section class="panel">
+      <label class="field">
+        <span>Name</span>
+        <input
+          type="text"
+          name="name"
+          maxlength="60"
+          autocomplete="off"
+          placeholder="Living room fan"
+          [(ngModel)]="draft.name"
+        />
+        <small>Shown here and in Home Assistant.</small>
+      </label>
+
+      @if (!id() && (store.fans() ?? []).length > 0) {
+        <label class="field">
+          <span>Start from an existing fan</span>
+          <select #source (change)="copyFrom(source.value); source.value = ''">
+            <option value="">Choose a fan to copy…</option>
+            @for (fan of store.fans(); track fan.id) {
+              <option [value]="fan.id">{{ fan.name }}</option>
+            }
+          </select>
+          <small>
+            Fans of the same make usually share the radio settings and differ only
+            in their codes.
+          </small>
+        </label>
+      }
+    </section>
+
+    <section class="panel">
+      <h2>Radio</h2>
+      <p>
+        How the remote transmits. These are the options given to
+        <code>sendook</code>.
+      </p>
+      <div class="cols">
+        <label class="field">
+          <span>Frequency (MHz)</span>
+          <input
+            type="number"
+            name="frequency"
+            step="0.001"
+            min="0.05"
+            max="1500"
+            placeholder="303.941"
+            [(ngModel)]="draft.frequencyMhz"
+          />
+        </label>
+        <label class="field">
+          <span>Repeats</span>
+          <input type="number" name="repeat" min="1" max="50" [(ngModel)]="draft.repeat" />
+        </label>
+        <label class="field">
+          <span>“0” length (µs)</span>
+          <input type="number" name="bit0" min="10" [(ngModel)]="draft.bit0Us" />
+        </label>
+        <label class="field">
+          <span>“1” length (µs)</span>
+          <input type="number" name="bit1" min="10" [(ngModel)]="draft.bit1Us" />
+        </label>
+        <label class="field">
+          <span>Pause between repeats (µs)</span>
+          <input type="number" name="pause" min="0" [(ngModel)]="draft.pauseUs" />
+        </label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Light</h2>
+      <label class="field">
+        <span>The remote has</span>
+        <select name="lightMode" [(ngModel)]="draft.lightMode">
+          <option value="toggle">One button that toggles the light</option>
+          <option value="discrete">Separate on and off buttons</option>
+          <option value="none">No light</option>
+        </select>
+      </label>
+      @switch (draft.lightMode) {
+        @case ('toggle') {
+          <app-code-field
+            label="Light toggle code"
+            [(value)]="draft.toggleCode"
+            [testing]="testing()"
+            (test)="test($event)"
+          />
+          <p class="hint">
+            A toggle button cannot say “on” or “off”, so the app remembers which
+            it is and only presses the button when the light has to change.
+          </p>
+        }
+        @case ('discrete') {
+          <app-code-field
+            label="Light on code"
+            [(value)]="draft.onCode"
+            [testing]="testing()"
+            (test)="test($event)"
+          />
+          <app-code-field
+            label="Light off code"
+            [(value)]="draft.offCode"
+            [testing]="testing()"
+            (test)="test($event)"
+          />
+        }
+      }
+    </section>
+
+    <section class="panel">
+      <h2>Fan</h2>
+      <app-code-field
+        label="Fan off code"
+        [(value)]="draft.fanOffCode"
+        [testing]="testing()"
+        (test)="test($event)"
+      />
+
+      <div class="speeds">
+        <p class="speeds-title">Speeds, slowest first</p>
+        @for (speed of draft.speeds; track speed; let i = $index) {
+          <div class="speed">
+            <label class="field name">
+              <span>Name</span>
+              <input
+                type="text"
+                maxlength="24"
+                autocomplete="off"
+                [(ngModel)]="speed.name"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </label>
+            <app-code-field
+              class="code"
+              [label]="(speed.name || 'Speed ' + (i + 1)) + ' code'"
+              [(value)]="speed.code"
+              [testing]="testing()"
+              (test)="test($event)"
+            />
+            <div class="speed-actions">
+              <button
+                type="button"
+                class="btn quiet small"
+                [disabled]="i === 0"
+                [attr.aria-label]="'Move ' + (speed.name || 'speed') + ' slower'"
+                (click)="moveSpeed(i, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="btn quiet small"
+                [disabled]="i === draft.speeds.length - 1"
+                [attr.aria-label]="'Move ' + (speed.name || 'speed') + ' faster'"
+                (click)="moveSpeed(i, 1)"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                class="btn quiet small"
+                [disabled]="draft.speeds.length === 1"
+                [attr.aria-label]="'Remove ' + (speed.name || 'speed')"
+                (click)="removeSpeed(i)"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        }
+        <button
+          type="button"
+          class="btn small add"
+          [disabled]="draft.speeds.length >= maxSpeeds"
+          (click)="addSpeed()"
+        >
+          Add speed
+        </button>
+      </div>
+    </section>
+
+    @if (problems().length > 0) {
+      <div class="notice error" role="alert">
+        @for (problem of problems(); track problem) {
+          <div>{{ problem }}</div>
+        }
+      </div>
+    }
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving()">
+        {{ id() ? 'Save' : 'Add fan' }}
+      </button>
+      <a class="btn" routerLink="/">Cancel</a>
+      @if (id()) {
+        <span class="spacer"></span>
+        @if (confirmingDelete()) {
+          <button type="button" class="btn danger" [disabled]="saving()" (click)="remove()">
+            Remove {{ draft.name }} for good
+          </button>
+          <button type="button" class="btn quiet" (click)="confirmingDelete.set(false)">
+            Keep it
+          </button>
+        } @else {
+          <button type="button" class="btn danger" (click)="confirmingDelete.set(true)">
+            Remove fan
+          </button>
+        }
+      }
+    </div>
+  </form>
+}
