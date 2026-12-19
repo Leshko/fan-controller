@@ -1,6 +1,6 @@
 {
   "name": "fan-controller-server",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "RF ceiling fan controller for Raspberry Pi (rpitx) with a web UI and Home Assistant integration",
   "author": "",
   "private": true,

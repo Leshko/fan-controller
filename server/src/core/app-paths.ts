@@ -38,8 +38,8 @@ export class AppPaths {
   );
 
   readonly version: string;
-  /** "owner/name" of the GitHub repository releases are published to. */
-  readonly defaultRepo: string;
+  /** "owner/name" of the public GitHub repository releases are published to. */
+  readonly repo: string;
 
   constructor() {
     const pkg = this.readPackageJson();
@@ -48,7 +48,7 @@ export class AppPaths {
       typeof pkg.repository === 'string'
         ? pkg.repository
         : (pkg.repository?.url ?? '');
-    this.defaultRepo =
+    this.repo =
       /(?:github:|github\.com[/:])([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(
         repository,
       )?.[1] ?? '';

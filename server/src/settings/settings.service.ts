@@ -14,7 +14,7 @@ export class SettingsService {
   private settings: Settings;
   private readonly changes = new Subject<Settings>();
 
-  constructor(private readonly paths: AppPaths) {
+  constructor(paths: AppPaths) {
     this.store = new JsonStore(paths.dataFile('settings.json'));
     this.settings = this.withDefaults(this.store.load() ?? {});
   }
@@ -31,11 +31,10 @@ export class SettingsService {
   view(): SettingsView {
     const { mqtt, rf, update, publicUrl } = this.settings;
     const { password, ...mqttRest } = mqtt;
-    const { token, ...updateRest } = update;
     return {
       mqtt: { ...mqttRest, hasPassword: password !== '' },
       rf,
-      update: { ...updateRest, hasToken: token !== '' },
+      update,
       publicUrl,
     };
   }
@@ -75,12 +74,9 @@ export class SettingsService {
         dryRun: process.platform !== 'linux',
         ...stored.rf,
       },
-      update: {
-        repo: this.paths.defaultRepo,
-        token: env.GITHUB_TOKEN ?? '',
-        autoUpdate: false,
-        ...stored.update,
-      },
+      // Only this is taken from what was stored: files written before the
+      // repository went public also hold a repository name and a token here.
+      update: { autoUpdate: stored.update?.autoUpdate ?? true },
       publicUrl: stored.publicUrl ?? env.PUBLIC_URL ?? '',
     };
   }

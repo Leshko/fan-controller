@@ -37,9 +37,8 @@ export class SettingsPage {
   protected settings: Settings | null = null;
   protected readonly loaded = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  /** Secrets are write-only: blank means "leave as it is". */
+  /** The password is write-only: blank means "leave as it is". */
   protected mqttPassword = '';
-  protected githubToken = '';
   protected readonly saving = signal<string | null>(null);
 
   protected readonly updateBusy = computed(
@@ -81,18 +80,26 @@ export class SettingsPage {
     return this.save('rf', { rf: this.settings!.rf });
   }
 
-  protected saveUpdates(): Promise<void> {
-    const { hasToken: _, ...update } = this.settings!.update;
-    return this.save('update', {
-      update: {
-        ...update,
-        ...(this.githubToken ? { token: this.githubToken } : {}),
-      },
-    });
-  }
-
-  protected clearToken(): Promise<void> {
-    return this.save('update', { update: { token: '' } });
+  /** The one update setting is a tick box, so it is saved as it is ticked. */
+  protected async setAutoUpdate(autoUpdate: boolean): Promise<void> {
+    const settings = this.settings!;
+    settings.update.autoUpdate = autoUpdate;
+    this.saving.set('update');
+    try {
+      // Only this section is taken back, so what is being typed in the
+      // other sections stays.
+      settings.update = (await this.api.saveSettings({ update: { autoUpdate } })).update;
+      this.toasts.info(
+        autoUpdate
+          ? 'Updates will install by themselves.'
+          : 'Updates will wait for you to install them.',
+      );
+    } catch (error) {
+      settings.update.autoUpdate = !autoUpdate;
+      this.toasts.error(errorText(error));
+    } finally {
+      this.saving.set(null);
+    }
   }
 
   protected async check(): Promise<void> {
@@ -120,7 +127,6 @@ export class SettingsPage {
     try {
       this.settings = await this.api.saveSettings(patch);
       this.mqttPassword = '';
-      this.githubToken = '';
       this.toasts.info('Saved.');
     } catch (error) {
       this.toasts.error(errorText(error));

@@ -21,11 +21,7 @@ export interface Settings {
     dryRun: boolean;
   };
   update: {
-    /** GitHub "owner/name" that publishes releases. */
-    repo: string;
-    /** Token with read access to the repository; only needed while it is private. */
-    token: string;
-    /** Install new releases without being asked. */
+    /** Install new releases without being asked. On unless turned off. */
     autoUpdate: boolean;
   };
   /**
@@ -35,11 +31,11 @@ export interface Settings {
   publicUrl: string;
 }
 
-/** What the API returns: secrets are replaced by "is one set". */
+/** What the API returns: the secret is replaced by "is one set". */
 export interface SettingsView {
   mqtt: Omit<Settings['mqtt'], 'password'> & { hasPassword: boolean };
   rf: Settings['rf'];
-  update: Omit<Settings['update'], 'token'> & { hasToken: boolean };
+  update: Settings['update'];
   publicUrl: string;
 }
 
@@ -51,7 +47,7 @@ const topicSegment = z
   .regex(/^[\w-]+(\/[\w-]+)*$/, 'Use letters, digits, - and _ (with / between levels)');
 
 /**
- * Every field is optional: send only what changes. For the two secrets,
+ * Every field is optional: send only what changes. For the MQTT password,
  * leaving the field out keeps the stored value and "" clears it.
  */
 export const updateSettingsSchema = z
@@ -80,17 +76,7 @@ export const updateSettingsSchema = z
         dryRun: z.boolean(),
       })
       .partial(),
-    update: z
-      .object({
-        repo: z
-          .string()
-          .trim()
-          .max(140)
-          .regex(/^$|^[\w.-]+\/[\w.-]+$/, 'Expected owner/name'),
-        token: z.string().trim().max(255),
-        autoUpdate: z.boolean(),
-      })
-      .partial(),
+    update: z.object({ autoUpdate: z.boolean() }).partial(),
     publicUrl: z
       .string()
       .trim()

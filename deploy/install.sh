@@ -20,8 +20,7 @@
 # Running it again is safe: it upgrades in place and keeps data and settings.
 #
 # Optional environment variables:
-#   GITHUB_TOKEN   token that can read the repository, while it is private
-#   SENDOOK_PATH   where rpitx's sendook is, if it is not found automatically
+#   SENDOOK_PATH  where rpitx's sendook is, if it is not found automatically
 #   PORT           port for the web UI (default: 80 if free, otherwise 3000)
 
 set -euo pipefail
@@ -107,11 +106,7 @@ install_node() {
 # ---- The release -------------------------------------------------------------
 
 github() { # url, accept
-  local args=(-fsSL -H "Accept: $2" -H "User-Agent: fan-controller-installer")
-  if [ -n "${GITHUB_TOKEN:-}" ]; then
-    args+=(-H "Authorization: Bearer $GITHUB_TOKEN")
-  fi
-  curl "${args[@]}" "$1"
+  curl -fsSL -H "Accept: $2" -H "User-Agent: fan-controller-installer" "$1"
 }
 
 # Downloads the newest release to $1 after checking it against its SHA-256.
@@ -119,7 +114,7 @@ download_latest() {
   local target="$1" release assets tarball_url checksum_url expected actual
   say "Finding the newest release of $REPO"
   release="$(github "$GITHUB_API/repos/$REPO/releases/latest" application/vnd.github+json)" ||
-    die "No release found for $REPO. If the repository is private, run this with GITHUB_TOKEN set."
+    die "No release found for $REPO. Check that this Pi can reach github.com."
   assets="$(printf '%s' "$release" | node -e '
     let text = "";
     process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => {
@@ -286,7 +281,6 @@ if [ -z "$PORT" ]; then
     PORT=80
   fi
 fi
-TOKEN="${GITHUB_TOKEN:-$(saved GITHUB_TOKEN)}"
 
 # First-run defaults for the app. After that, Settings in the web UI wins.
 umask 077
@@ -295,7 +289,6 @@ umask 077
   echo "PORT=$PORT"
   echo "SENDOOK_PATH=$SENDOOK"
   echo "SENDOOK_SUDO=$([ -f "$SUDOERS" ] && echo 1 || echo 0)"
-  if [ -n "$TOKEN" ]; then echo "GITHUB_TOKEN=$TOKEN"; fi
 } >"$ENV_FILE"
 umask 022
 

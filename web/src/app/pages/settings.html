@@ -236,50 +236,24 @@
         </div>
       }
 
-      <form class="sub" (ngSubmit)="saveUpdates()">
+      <div class="sub">
         <label class="check">
-          <input type="checkbox" name="autoUpdate" [(ngModel)]="settings.update.autoUpdate" />
+          <input
+            type="checkbox"
+            name="autoUpdate"
+            [disabled]="saving() !== null"
+            [ngModel]="settings.update.autoUpdate"
+            (ngModelChange)="setAutoUpdate($event)"
+          />
           <span>
             Install updates automatically
-            <small>Checks every few hours. Fans keep their settings; the restart takes seconds.</small>
+            <small>
+              Checks every few hours. Fans keep their settings; the restart takes
+              seconds. Untick to install updates yourself from here.
+            </small>
           </span>
         </label>
-        <div class="cols">
-          <label class="field">
-            <span>GitHub repository</span>
-            <input
-              type="text"
-              name="repo"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="owner/name"
-              [(ngModel)]="settings.update.repo"
-            />
-          </label>
-          <label class="field">
-            <span>Access token</span>
-            <input
-              type="password"
-              name="token"
-              autocomplete="new-password"
-              [placeholder]="settings.update.hasToken ? 'Saved. Type to replace it' : 'Only for a private repository'"
-              [(ngModel)]="githubToken"
-            />
-            @if (settings.update.hasToken) {
-              <small>
-                <button type="button" class="linklike" (click)="clearToken()">
-                  Remove the saved token
-                </button>
-              </small>
-            } @else {
-              <small>A fine-grained token with read-only “Contents” access to the repository.</small>
-            }
-          </label>
-        </div>
-        <div class="actions">
-          <button type="submit" class="btn primary" [disabled]="saving() !== null">Save</button>
-        </div>
-      </form>
+      </div>
     </section>
   </div>
 }

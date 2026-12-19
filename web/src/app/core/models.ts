@@ -109,7 +109,7 @@ export interface Settings {
     discoveryPrefix: string;
   };
   rf: { sendookPath: string; useSudo: boolean; dryRun: boolean };
-  update: { repo: string; hasToken: boolean; autoUpdate: boolean };
+  update: { autoUpdate: boolean };
   publicUrl: string;
 }
 
@@ -117,7 +117,7 @@ export interface Settings {
 export interface SettingsPatch {
   mqtt?: Partial<Omit<Settings['mqtt'], 'hasPassword'>> & { password?: string };
   rf?: Partial<Settings['rf']>;
-  update?: Partial<Omit<Settings['update'], 'hasToken'>> & { token?: string };
+  update?: Partial<Settings['update']>;
   publicUrl?: string;
 }
 

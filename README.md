@@ -29,18 +29,6 @@ You need a Pi with rpitx already working (`sendook` built). Then, on the Pi:
 curl -fsSL https://raw.githubusercontent.com/Leshko/fan-controller/main/deploy/install.sh | sudo bash
 ```
 
-While the repository is private, GitHub needs a token that can read it (a
-fine-grained token with read-only **Contents** access to this repository):
-
-```sh
-export GITHUB_TOKEN=<your token>
-curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github.raw" \
-  https://api.github.com/repos/Leshko/fan-controller/contents/deploy/install.sh \
-  | sudo GITHUB_TOKEN="$GITHUB_TOKEN" bash
-```
-
-The token is kept on the Pi so updates keep working.
-
 That is the whole install. The script:
 
 1. installs Node.js 22 if it is missing (including on a Pi Zero / Pi 1),
@@ -158,8 +146,9 @@ git push origin v2.1.0
 ```
 
 GitHub Actions tests, builds and attaches `fancontroller-2.1.0.tar.gz` and its
-checksum to a release. On the Pi, **Settings → Software update → Check for
-updates → Install**, or turn on *Install updates automatically*.
+checksum to a release. Each Pi checks every few hours and installs it by itself.
+To decide for yourself, untick *Install updates automatically* under **Settings →
+Software update** and use **Check for updates → Install** there.
 
 Installing downloads the release, verifies the checksum, unpacks it beside the
 running version, switches over and restarts (a few seconds). Fans and settings

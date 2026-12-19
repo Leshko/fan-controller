@@ -38,7 +38,7 @@ export class JsonStore<T> {
     const json = JSON.stringify(value, null, 2);
     const write = this.pending.then(async () => {
       const tmp = `${this.file}.tmp`;
-      // 0600: the settings file can hold the MQTT password and a GitHub token.
+      // 0600: the settings file can hold the MQTT password.
       await writeFile(tmp, json, { mode: 0o600 });
       await rename(tmp, this.file);
     });

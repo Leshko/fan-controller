@@ -135,9 +135,9 @@ export class UpdateService implements OnApplicationBootstrap, OnModuleDestroy {
     this.assertIdle();
     this.set({ step: 'checking', error: null });
     try {
-      const repo = this.settings.get().update.repo;
+      const repo = this.paths.repo;
       if (!repo) {
-        throw new Error('No GitHub repository is set (Settings, Updates)');
+        throw new Error('This copy does not say which GitHub repository it comes from');
       }
       const response = await this.github(`/repos/${repo}/releases/latest`);
       const release = (await response.json()) as Release;
@@ -285,31 +285,20 @@ export class UpdateService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async github(pathOrUrl: string, accept = 'application/vnd.github+json'): Promise<Response> {
-    const { token, repo } = this.settings.get().update;
     const base = process.env.GITHUB_API_URL ?? 'https://api.github.com';
     const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${base}${pathOrUrl}`;
-    // The token only ever goes to the API host. Asset downloads redirect to a
-    // storage host, and fetch drops the Authorization header on that hop.
-    const sendToken = token !== '' && new URL(url).origin === new URL(base).origin;
+    // The repository is public, so nothing identifies this controller.
     const response = await fetch(url, {
       headers: {
         Accept: accept,
         'User-Agent': 'fan-controller-updater',
         'X-GitHub-Api-Version': '2022-11-28',
-        ...(sendToken ? { Authorization: `Bearer ${token}` } : {}),
       },
       signal: AbortSignal.timeout(5 * 60_000),
     });
     if (response.ok) return response;
     if (response.status === 404) {
-      throw new Error(
-        token
-          ? `GitHub has no published release for ${repo} that this token can see`
-          : `GitHub has no published release for ${repo}. If the repository is private, add a token in Settings`,
-      );
-    }
-    if (response.status === 401) {
-      throw new Error('GitHub rejected the token (Settings, Updates)');
+      throw new Error(`GitHub has no published release for ${this.paths.repo}`);
     }
     if (response.status === 403 || response.status === 429) {
       throw new Error('GitHub is rate-limiting this address; try again later');
@@ -319,7 +308,8 @@ export class UpdateService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ---- Housekeeping ------------------------------------------------------
 
-  private async scheduledCheck(): Promise<void> {
+  /** The check that runs every few hours: installs what it finds unless told not to. */
+  async scheduledCheck(): Promise<void> {
     if (this.state.step !== 'idle') return;
     const status = await this.check();
     if (

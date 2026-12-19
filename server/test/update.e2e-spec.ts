@@ -15,6 +15,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import request from 'supertest';
+import { AppPaths } from '../src/core/app-paths.js';
 import { UpdateService } from '../src/update/update.service.js';
 import { createTestApp, eventually, type TestApp } from './helpers.js';
 
@@ -32,6 +33,9 @@ describe('Over-the-air updates', () => {
   /** What the fake GitHub serves; tests adjust it. */
   let published: { version: string; tarball: Buffer; sha256: string };
   let seenAuth: (string | undefined)[];
+  /** The repository the app looks for releases in. */
+  let repo: string;
+  let unpublished: boolean;
 
   const api = () => request(t.app.getHttpServer());
   const running = () => basename(realpathSync(join(root, 'current')));
@@ -59,6 +63,7 @@ describe('Over-the-air updates', () => {
     work = mkdtempSync(join(tmpdir(), 'fancontroller-update-'));
     restarts = 0;
     seenAuth = [];
+    unpublished = false;
 
     // An installed system: a running release with `current` pointing at it.
     root = join(work, 'install');
@@ -71,7 +76,7 @@ describe('Over-the-air updates', () => {
     github = createServer((req, res) => {
       seenAuth.push(req.headers.authorization);
       const name = `fancontroller-${published.version}.tar.gz`;
-      if (req.url === '/repos/someone/fans/releases/latest') {
+      if (req.url === `/repos/${repo}/releases/latest` && !unpublished) {
         res.setHeader('Content-Type', 'application/json');
         res.end(
           JSON.stringify({
@@ -104,7 +109,7 @@ describe('Over-the-air updates', () => {
     t.app.get(UpdateService).restart = () => {
       restarts++;
     };
-    await api().patch('/api/settings').send({ update: { repo: 'someone/fans' } }).expect(200);
+    repo = t.app.get(AppPaths).repo;
   });
 
   afterEach(async () => {
@@ -172,17 +177,67 @@ describe('Over-the-air updates', () => {
     expect(restarts).toBe(0);
   });
 
-  it('sends the token for a private repository and never echoes it', async () => {
-    await api().patch('/api/settings').send({ update: { token: 'secret-token' } }).expect(200);
+  it('looks in the repository it was built from, without credentials', async () => {
+    expect(repo).toBe('Leshko/fan-controller');
+
+    await api().post('/api/update/install').expect(202);
+    await eventually(() => expect(restarts).toBe(1));
+
+    // The release list, the tarball and its checksum.
+    expect(seenAuth.length).toBeGreaterThanOrEqual(3);
+    expect(seenAuth.filter((header) => header !== undefined)).toEqual([]);
+  });
+
+  it('installs a new release by itself unless that is turned off', async () => {
+    const settings = await api().get('/api/settings').expect(200);
+    expect(settings.body.update).toEqual({ autoUpdate: true });
+
+    await api().patch('/api/settings').send({ update: { autoUpdate: false } }).expect(200);
+    await t.app.get(UpdateService).scheduledCheck();
+    expect((await api().get('/api/update')).body).toMatchObject({
+      updateAvailable: true,
+      step: 'idle',
+    });
+    expect(restarts).toBe(0);
+
+    await api().patch('/api/settings').send({ update: { autoUpdate: true } }).expect(200);
+    await t.app.get(UpdateService).scheduledCheck();
+    await eventually(() => expect(restarts).toBe(1));
+    expect(running()).toBe('99.0.0');
+  });
+
+  it('forgets the repository and token an older version stored', async () => {
+    await t.close();
+    writeFileSync(
+      join(root, 'data', 'settings.json'),
+      JSON.stringify({
+        update: { repo: 'someone/else', token: 'old-secret', autoUpdate: false },
+      }),
+    );
+    t = await createTestApp({
+      FANCONTROLLER_ROOT: root,
+      DATA_DIR: join(root, 'data'),
+      GITHUB_API_URL: apiUrl,
+    });
+
+    const before = await api().get('/api/settings').expect(200);
+    // A choice that was made is kept; the rest is gone.
+    expect(before.body.update).toEqual({ autoUpdate: false });
     const { body } = await api().post('/api/update/check').expect(200);
-    expect(seenAuth.at(-1)).toBe('Bearer secret-token');
-    expect(JSON.stringify(body)).not.toContain('secret-token');
+    expect(body).toMatchObject({ latestVersion: '99.0.0', error: null });
+    expect(seenAuth).toEqual([undefined]);
+
+    // The next save writes the file without them.
+    await api().patch('/api/settings').send({ update: { autoUpdate: true } }).expect(200);
+    const stored = readFileSync(join(root, 'data', 'settings.json'), 'utf8');
+    expect(stored).not.toContain('old-secret');
+    expect(stored).not.toContain('someone/else');
   });
 
   it('explains a missing release instead of failing silently', async () => {
-    await api().patch('/api/settings').send({ update: { repo: 'someone/else' } }).expect(200);
+    unpublished = true;
     const { body } = await api().post('/api/update/check').expect(200);
-    expect(body.error).toContain('private');
+    expect(body.error).toBe(`GitHub has no published release for ${repo}`);
     expect(body.updateAvailable).toBe(false);
   });
 

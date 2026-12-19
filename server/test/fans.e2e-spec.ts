@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 import { createTestApp, type TestApp } from './helpers.js';
 
@@ -230,15 +232,16 @@ describe('Settings API', () => {
   });
   afterEach(() => t.close());
 
-  it('never returns the MQTT password or the GitHub token', async () => {
+  it('never returns the MQTT password, and keeps nothing it was not asked to', async () => {
     const { body } = await api()
       .patch('/api/settings')
-      .send({ mqtt: { password: 'hunter2' }, update: { token: 'ghp_example' } })
+      // An older page may still send the repository and token fields.
+      .send({ mqtt: { password: 'hunter2' }, update: { token: 'ghp_example', repo: 'a/b' } })
       .expect(200);
     expect(JSON.stringify(body)).not.toContain('hunter2');
-    expect(JSON.stringify(body)).not.toContain('ghp_example');
     expect(body.mqtt.hasPassword).toBe(true);
-    expect(body.update.hasToken).toBe(true);
+    expect(body.update).toEqual({ autoUpdate: true });
+    expect(readFileSync(join(t.dataDir, 'settings.json'), 'utf8')).not.toContain('ghp_example');
 
     // Leaving a secret out keeps it; other fields change independently.
     const next = await api()
