@@ -75,15 +75,21 @@ export interface CaptureStatus {
 
 export interface ListeningStatus {
   active: boolean;
-  /** Where the receiver is tuned; null while it is not listening. */
-  frequencyHz: number | null;
+  /**
+   * Where the receiver listens: one frequency, or several that it takes turns
+   * on. Empty while it is not listening.
+   */
+  frequenciesHz: number[];
   /** The fans whose remotes it can hear there. */
   fanIds: string[];
-  /** Fans that ask for it but transmit too far from that frequency. */
+  /** Fans that ask for it but transmit too far from where it listens. */
   outOfRangeFanIds: string[];
+  /** When taking turns with a priority fan: the fans on its frequency. */
+  priorityFanIds: string[];
   /** Why it is not listening although a fan asks for it. */
   problem: string | null;
-  lastHeard: { fanId: string; what: string; at: string } | null;
+  /** `strengthDb` is how far the press stood above the background noise. */
+  lastHeard: { fanId: string; what: string; at: string; strengthDb: number } | null;
 }
 
 export interface CodeCandidate {
@@ -127,6 +133,14 @@ export interface Settings {
   };
   rf: { sendookPath: string; useSudo: boolean; dryRun: boolean };
   update: { autoUpdate: boolean };
+  receiver: {
+    /** How much the receiver amplifies while it listens for remotes. */
+    listenGain: 'normal' | 'high' | 'max';
+    /** Listen to each band in turn when the fans are on more than one. */
+    hopBands: boolean;
+    /** The fan whose frequency is listened to first and longest; null for none. */
+    priorityFanId: string | null;
+  };
   publicUrl: string;
 }
 
@@ -135,6 +149,7 @@ export interface SettingsPatch {
   mqtt?: Partial<Omit<Settings['mqtt'], 'hasPassword'>> & { password?: string };
   rf?: Partial<Settings['rf']>;
   update?: Partial<Settings['update']>;
+  receiver?: Partial<Settings['receiver']>;
   publicUrl?: string;
 }
 

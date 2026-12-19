@@ -24,7 +24,7 @@ import { Toasts } from '../core/toasts';
 import { CodeField, type CodeNote } from '../fan/code-field';
 import { IconPicker } from '../fan/icon-picker';
 import { pickCodes } from '../fan/pick-codes';
-import { ReceiverStatus } from '../shell/receiver-status';
+import { ReceiverStatus, frequencyText, signalText } from '../shell/receiver-status';
 
 interface CodeRow {
   name: string;
@@ -162,21 +162,29 @@ export class FanEditor {
     const fan = id ? this.store.fan(id) : undefined;
     const listening = this.store.receiver()?.listening;
     if (!fan?.followRemote || !listening) return null;
-    const mhz = listening.frequencyHz === null ? '' : `${listening.frequencyHz / 1e6} MHz`;
+    const mhz = frequencyText(listening.frequenciesHz);
     if (listening.fanIds.includes(fan.id)) {
       const heard = listening.lastHeard;
       const last =
         heard?.fanId === fan.id
-          ? ` Last heard: ${heard.what}, ${new Date(heard.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
+          ? ` Last heard: ${heard.what}, ${new Date(heard.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} (${signalText(heard.strengthDb)}).`
           : ' Nothing heard from the remote yet.';
-      return { text: `Listening near ${mhz}.${last}`, ok: true };
+      const where =
+        listening.frequenciesHz.length < 2
+          ? `Listening near ${mhz}.`
+          : listening.priorityFanIds.includes(fan.id)
+            ? `Taking turns between ${mhz}, mostly on this fan’s frequency.`
+            : listening.priorityFanIds.length > 0
+              ? `Taking turns between ${mhz}, mostly on another fan’s frequency, so a quick press here is usually missed.`
+              : `Taking turns between ${mhz}, so a quick press can be missed.`;
+      return { text: where + last, ok: true };
     }
     if (listening.outOfRangeFanIds.includes(fan.id)) {
       const others = listening.fanIds
         .map((other) => this.store.fan(other)?.name ?? other)
         .join(', ');
       return {
-        text: `Not listening for this fan. The receiver is following ${others} near ${mhz}, and one receiver can only follow one frequency at a time.`,
+        text: `Not listening for this fan. The receiver is following ${others} near ${mhz}. To have it take turns between the frequencies, switch that on under Settings → USB receiver.`,
         ok: false,
       };
     }

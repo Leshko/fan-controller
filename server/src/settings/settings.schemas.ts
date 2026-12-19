@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+export const LISTEN_GAINS = ['normal', 'high', 'max'] as const;
+export type ListenGain = (typeof LISTEN_GAINS)[number];
+
 export interface Settings {
   mqtt: {
     enabled: boolean;
@@ -24,6 +27,23 @@ export interface Settings {
     /** Install new releases without being asked. On unless turned off. */
     autoUpdate: boolean;
   };
+  receiver: {
+    /**
+     * How much the USB receiver amplifies while it listens for remotes. More
+     * reaches further, until the background noise is amplified just as much.
+     */
+    listenGain: ListenGain;
+    /**
+     * With fans on frequencies too far apart to hear at once, listen to each
+     * in turn rather than to one of them only.
+     */
+    hopBands: boolean;
+    /**
+     * The fan whose remote matters most. Its frequency is the one listened
+     * to, and gets most of the time when taking turns. Null for none.
+     */
+    priorityFanId: string | null;
+  };
   /**
    * Address people on the network reach this app at, e.g. http://fanpi.local:3000.
    * Used for the "Visit" link on the Home Assistant device page.
@@ -36,6 +56,7 @@ export interface SettingsView {
   mqtt: Omit<Settings['mqtt'], 'password'> & { hasPassword: boolean };
   rf: Settings['rf'];
   update: Settings['update'];
+  receiver: Settings['receiver'];
   publicUrl: string;
 }
 
@@ -77,6 +98,13 @@ export const updateSettingsSchema = z
       })
       .partial(),
     update: z.object({ autoUpdate: z.boolean() }).partial(),
+    receiver: z
+      .object({
+        listenGain: z.enum(LISTEN_GAINS),
+        hopBands: z.boolean(),
+        priorityFanId: z.string().min(1).max(64).nullable(),
+      })
+      .partial(),
     publicUrl: z
       .string()
       .trim()

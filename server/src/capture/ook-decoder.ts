@@ -101,11 +101,27 @@ export function decodeOok(
     }
     power[p] = sum / block;
   }
+  // Smoothed over the neighbours either side. Where a point is a single sample
+  // (a narrow slice of the band has few of them) one neighbour is too little
+  // to tell a faint signal from noise, so more are taken: about 70 µs worth,
+  // still well inside one symbol.
+  const reach = Math.max(1, Math.ceil(4 / block));
   const envelope = new Float32Array(points);
-  for (let p = 0; p < points; p++) {
-    const before = power[p > 0 ? p - 1 : p];
-    const after = power[p < points - 1 ? p + 1 : p];
-    envelope[p] = (before + power[p] + after) / 3;
+  if (reach === 1) {
+    for (let p = 0; p < points; p++) {
+      const before = power[p > 0 ? p - 1 : p];
+      const after = power[p < points - 1 ? p + 1 : p];
+      envelope[p] = (before + power[p] + after) / 3;
+    }
+  } else {
+    let sum = 0;
+    let from = 0;
+    let to = 0;
+    for (let p = 0; p < points; p++) {
+      while (to < points && to <= p + reach) sum += power[to++];
+      while (from < p - reach) sum -= power[from++];
+      envelope[p] = sum / (to - from);
+    }
   }
 
   const sorted = new Float32Array(Math.min(points, 50_000));

@@ -153,6 +153,7 @@ follows. It is off for every fan until you turn it on.
   whose remotes share a frequency are all followed; a fan on another band
   (say 433.92 MHz beside one on 303.9 MHz) is not, and the app says which. It
   picks the frequency that covers the most fans, the first fan winning a tie.
+  *Take turns between frequencies*, below, covers the others too, at a price.
 - Recording a code or *Find frequency* borrows the receiver for a few seconds
   and listening carries on afterwards.
 - It only knows the buttons it has codes for, and only the ones it tracks:
@@ -162,6 +163,45 @@ follows. It is off for every fan until you turn it on.
 A press the receiver does not hear (remote out of range of the Pi, two remotes
 at once) still leaves a toggle light out of step, so *Advanced* above remains
 the way to put it right.
+
+#### Hearing the remote from further away
+
+The app listens two ways at once: across the whole band, and through a narrow
+filter on each fan's own frequency, where far less background noise competes
+with the remote. The narrow one picks up presses roughly three times fainter,
+as long as the fan's frequency is set to within about 50 kHz of what the remote
+really sends (**Record** measures it and offers to correct it).
+
+*Last heard* shows how clearly each press came through, in dB above the
+background: around 6 is the least that can be decoded, 12 and up is
+comfortable. Press the remote from each room to see where it reaches. Then, in
+order of what helps most:
+
+- An antenna of the right length: a quarter wave is about 24 cm at 303.9 MHz
+  and 17 cm at 433.92 MHz. The one sold with most RTL-SDR sticks is cut for TV.
+- Put it high, upright and central, away from the Pi, power supplies and
+  screens. A USB extension cable moves the whole stick without losing signal.
+- **Settings → USB receiver → Listening gain**: *High* or *Highest* instead of
+  the tuner's own choice. It amplifies noise as well, so judge it by the
+  figure, not by the name.
+
+#### Fans on different bands
+
+**Settings → USB receiver → Take turns between frequencies** makes the
+receiver listen to each band for about three seconds in turn. Every fan is then
+covered, but only part of the time: a quick press is missed whenever the
+receiver is on another band, which with two bands is more often than not.
+Holding the button for about five seconds always gets through. After hearing a
+press it stays on that band for ten more seconds (at most thirty in a row),
+since one press is usually followed by another. Leave it off, which is the
+default, to follow one band without gaps.
+
+**Give priority to** (same place) names the fan whose remote matters most.
+When taking turns, its frequency gets about twelve seconds between every
+three-second turn of another, so most of its presses are heard, and most of
+the others' are not unless the button is held (up to fifteen seconds). With
+taking turns off, the priority fan's frequency is simply the one listened to,
+rather than the one that covers the most fans.
 
 ## Updates
 

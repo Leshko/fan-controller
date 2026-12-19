@@ -26,6 +26,33 @@ const LOW = press('fan low button');
 const HIGH = press('fan high button');
 const OFF = press('fan off button');
 
+/**
+ * A press as it sounds from rooms away: the remote an eighth as strong, under
+ * the background noise of the whole band, and on the fan's own frequency
+ * (125 kHz above where the receiver tunes; it is 171 kHz below in the recording).
+ */
+function fromAfar(name: string): Buffer {
+  const near = new Int8Array(
+    readFileSync(join(import.meta.dirname, '..', '..', `${name}.complex16s`)).buffer,
+  );
+  let seed = 24680;
+  const uniform = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+    return (seed >>> 8) / 2 ** 24;
+  };
+  const noise = () =>
+    3 * Math.sqrt(-2 * Math.log(uniform() + 1e-9)) * Math.cos(2 * Math.PI * uniform());
+  const out = Buffer.alloc(near.length);
+  for (let n = 0; n < near.length / 2; n++) {
+    const angle = (2 * Math.PI * 296_000 * n) / 1_000_000;
+    const i = (near[2 * n] * Math.cos(angle) - near[2 * n + 1] * Math.sin(angle)) / 8;
+    const q = (near[2 * n] * Math.sin(angle) + near[2 * n + 1] * Math.cos(angle)) / 8;
+    out[2 * n] = Math.max(0, Math.min(255, Math.round(i + noise() + 127.5)));
+    out[2 * n + 1] = Math.max(0, Math.min(255, Math.round(q + noise() + 127.5)));
+  }
+  return out;
+}
+
 /** Stands in for rtl_sdr left running. */
 class FakeStream implements SampleStream {
   stopped = false;
@@ -134,9 +161,10 @@ describe('following the real remote', () => {
     expect(streams[0].args).toEqual(['-f', '303816000', '-s', '1000000', '-b', '65536', '-']);
     expect(await listening()).toEqual({
       active: true,
-      frequencyHz: 303_941_000,
+      frequenciesHz: [303_941_000],
       fanIds: ['ceiling-fan'],
       outOfRangeFanIds: [],
+      priorityFanIds: [],
       problem: null,
       lastHeard: null,
     });
@@ -170,6 +198,8 @@ describe('following the real remote', () => {
       fanId: 'ceiling-fan',
       what: 'Light',
       at: new Date(clock).toISOString(),
+      // The recordings were made right beside the receiver.
+      strengthDb: expect.closeTo(63.4, 0),
     });
   });
 
@@ -243,7 +273,7 @@ describe('following the real remote', () => {
     expect(streams).toEqual([]);
     expect(await listening()).toMatchObject({
       active: false,
-      frequencyHz: null,
+      frequenciesHz: [],
       fanIds: [],
       // The wording differs between the Pi and a development machine.
       problem: expect.stringContaining('USB receiver'),
@@ -302,7 +332,7 @@ describe('following the real remote', () => {
 
     expect(await listening()).toMatchObject({
       active: true,
-      frequencyHz: 303_941_000,
+      frequenciesHz: [303_941_000],
       fanIds: ['ceiling-fan', 'bedroom-fan'],
       outOfRangeFanIds: ['office-fan'],
     });
@@ -333,6 +363,224 @@ describe('following the real remote', () => {
     await eventually(async () => expect((await fan()).state.speed).toBe(0));
     live().play(OFF);
     await eventually(async () => expect((await fan()).state.speed).toBe(1));
+  });
+
+  it('hears a press from far away, too faint to stand out across the whole band', async () => {
+    await follow();
+
+    live().play(fromAfar('Fan Light Button'));
+    await eventually(async () => expect((await fan()).state.light).toBe(true));
+    live().play(fromAfar('fan low button'));
+    await eventually(async () => expect((await fan()).state.speed).toBe(1));
+
+    await eventually(async () =>
+      expect((await listening()).lastHeard).toMatchObject({ fanId: 'ceiling-fan', what: 'Low' }),
+    );
+    const { lastHeard } = await listening();
+    // Heard, but only just.
+    expect(lastHeard.strengthDb).toBeGreaterThan(6);
+    expect(lastHeard.strengthDb).toBeLessThan(20);
+  });
+
+  it('listens with the gain chosen in the settings', async () => {
+    await follow();
+    expect((await api().get('/api/settings').expect(200)).body.receiver).toEqual({
+      listenGain: 'normal',
+      hopBands: false,
+      priorityFanId: null,
+    });
+
+    await api().patch('/api/settings').send({ receiver: { listenGain: 'max' } }).expect(200);
+    await listener.reconcile();
+
+    expect(streams[0].stopped).toBe(true);
+    expect(streams).toHaveLength(2);
+    expect(streams[1].args).toEqual([
+      '-f', '303816000', '-s', '1000000', '-b', '65536', '-g', '49.6', '-',
+    ]);
+    await api().patch('/api/settings').send({ receiver: { listenGain: 'loud' } }).expect(400);
+  });
+
+  describe('with fans on two bands', () => {
+    beforeEach(async () => {
+      const { id: _, state: __, ...ceiling } = await fan();
+      // The same codes on another band altogether.
+      await api()
+        .post('/api/fans')
+        .send({
+          ...ceiling,
+          name: 'Office Fan',
+          rf: { ...ceiling.rf, frequencyHz: 433_920_000 },
+          followRemote: true,
+        })
+        .expect(201);
+      await follow();
+      // Only the stream that is running now counts from here on.
+      streams.splice(0, streams.length - 1);
+    });
+    const takeTurns = async (hopBands: boolean) => {
+      await api().patch('/api/settings').send({ receiver: { hopBands } }).expect(200);
+      await listener.reconcile();
+    };
+    const tunedTo = () => live().args[1];
+
+    it('stays on the first fan’s band unless told to take turns', async () => {
+      clock += 60_000;
+      await listener.reconcile();
+
+      expect(streams).toHaveLength(1);
+      expect(await listening()).toMatchObject({
+        frequenciesHz: [303_941_000],
+        fanIds: ['ceiling-fan'],
+        outOfRangeFanIds: ['office-fan'],
+      });
+    });
+
+    it('takes turns between the bands when that is switched on', async () => {
+      await takeTurns(true);
+
+      expect(await listening()).toMatchObject({
+        active: true,
+        frequenciesHz: [303_941_000, 433_920_000],
+        fanIds: ['ceiling-fan', 'office-fan'],
+        outOfRangeFanIds: [],
+      });
+      expect(tunedTo()).toBe('303816000');
+
+      // Not before its turn is up.
+      clock += 2000;
+      await listener.reconcile();
+      expect(streams).toHaveLength(1);
+
+      clock += 1000;
+      await listener.reconcile();
+      expect(streams[0].stopped).toBe(true);
+      expect(tunedTo()).toBe('433795000');
+
+      clock += 3000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('303816000');
+      expect(streams).toHaveLength(3);
+    });
+
+    it('counts a press for the fan whose band it was heard on', async () => {
+      await takeTurns(true);
+      clock += 3000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+
+      live().play(LOW);
+      await eventually(async () => expect((await fan('office-fan')).state.speed).toBe(1));
+
+      // Both remotes send the same code, but only one of them is on this band.
+      expect((await fan()).state.speed).toBe(0);
+    });
+
+    it('stays where a remote was just used, though not for ever', async () => {
+      await takeTurns(true);
+      live().play(LIGHT);
+      await eventually(async () => expect((await fan()).state.light).toBe(true));
+
+      // Its turn is long over, but a second press is likely.
+      clock += 9000;
+      await listener.reconcile();
+      expect(streams).toHaveLength(1);
+
+      clock += 1000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+
+      // Someone who keeps pressing still does not keep the other band waiting long.
+      const tuned: string[] = [];
+      for (let seconds = 0; seconds < 35; seconds += 5) {
+        clock += 5000;
+        tuned.push(tunedTo());
+        live().play(LIGHT);
+        const now = new Date(clock).toISOString();
+        await eventually(async () => expect((await listening()).lastHeard.at).toBe(now));
+        await listener.reconcile();
+      }
+      // Half a minute on the office fan's band, then the other one had its turn.
+      expect(tuned.slice(0, 6)).toEqual(Array(6).fill('433795000'));
+      expect(tuned[6]).toBe('303816000');
+    });
+
+    const prioritise = async (priorityFanId: string | null) => {
+      await api().patch('/api/settings').send({ receiver: { priorityFanId } }).expect(200);
+      await listener.reconcile();
+    };
+
+    it('gives the priority fan’s band most of the time, between every other turn', async () => {
+      await takeTurns(true);
+      await prioritise('office-fan');
+
+      expect(tunedTo()).toBe('433795000');
+      expect(await listening()).toMatchObject({
+        frequenciesHz: [433_920_000, 303_941_000],
+        fanIds: ['office-fan', 'ceiling-fan'],
+        priorityFanIds: ['office-fan'],
+      });
+
+      // Still there after what would have been several ordinary turns.
+      clock += 11_000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+
+      clock += 1000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('303816000');
+
+      // The other fan gets an ordinary turn, then it is the priority fan's again.
+      clock += 3000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+      clock += 3000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+    });
+
+    it('listens on the priority fan’s band when not taking turns', async () => {
+      await prioritise('office-fan');
+
+      expect(tunedTo()).toBe('433795000');
+      expect(await listening()).toMatchObject({
+        frequenciesHz: [433_920_000],
+        fanIds: ['office-fan'],
+        outOfRangeFanIds: ['ceiling-fan'],
+        priorityFanIds: [],
+      });
+
+      await prioritise(null);
+      expect(tunedTo()).toBe('303816000');
+    });
+
+    it('takes equal turns when the priority fan is gone or does not follow its remote', async () => {
+      await takeTurns(true);
+      await prioritise('no-such-fan');
+
+      expect(tunedTo()).toBe('303816000');
+      expect((await listening()).priorityFanIds).toEqual([]);
+      clock += 3000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+
+      await api().patch('/api/settings').send({ receiver: { priorityFanId: '' } }).expect(400);
+    });
+
+    it('goes back to one band when taking turns is switched off', async () => {
+      await takeTurns(true);
+      clock += 3000;
+      await listener.reconcile();
+      expect(tunedTo()).toBe('433795000');
+
+      await takeTurns(false);
+
+      expect(tunedTo()).toBe('303816000');
+      expect(await listening()).toMatchObject({
+        frequenciesHz: [303_941_000],
+        outOfRangeFanIds: ['office-fan'],
+      });
+    });
   });
 
   it('stops the receiver when the app shuts down', async () => {

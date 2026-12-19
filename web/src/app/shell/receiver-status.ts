@@ -23,6 +23,17 @@ export function receiverSummary(status: CaptureStatus): {
     : { text: `${name} receiver plugged in, but not ready`, tone: 'bad' };
 }
 
+/** How clearly a press of a remote came through, in words and as a figure. */
+export function signalText(strengthDb: number): string {
+  const words = strengthDb >= 25 ? 'strong' : strengthDb >= 12 ? 'fair' : 'weak';
+  return `${words} signal, ${Math.round(strengthDb)} dB`;
+}
+
+/** "303.941 MHz", or "303.941 MHz and 433.92 MHz" when the receiver takes turns. */
+export function frequencyText(frequenciesHz: number[]): string {
+  return frequenciesHz.map((hz) => `${hz / 1e6} MHz`).join(' and ');
+}
+
 /**
  * Whether a USB radio receiver is plugged into the controller. It follows the
  * server's event stream, so it changes by itself when one goes in or out.

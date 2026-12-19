@@ -19,10 +19,14 @@ const QUIET_MS = 120;
 const MAX_MS = 700;
 /** Shorter than this is a click of interference, not a remote. */
 const MIN_LOUD_MS = 10;
-/** A block this many times louder than the background is part of a transmission. */
-const RISE = 4;
-/** Loudness is estimated from every fourth sample: plenty, and cheap on a Pi. */
-const STEP = 4;
+/**
+ * A block this many times louder than the background is part of a
+ * transmission. Low on purpose: a false alarm costs one decoding that finds
+ * nothing, a missed press leaves the app out of step.
+ */
+const RISE = 2.5;
+/** Loudness is estimated from this many samples a second: plenty, and cheap on a Pi. */
+const ESTIMATE_RATE = 250_000;
 /** Blocks used to learn the background before anything is looked for. */
 const WARM_UP = 50;
 
@@ -48,13 +52,22 @@ export class BurstFinder {
   /** Whole blocks seen since the stream began. */
   private blocks = 0;
 
+  /** Every how many samples one is looked at. */
+  private readonly step: number;
+
   constructor(private readonly format: IqFormat) {
     this.blockBytes = 2 * Math.round((format.sampleRate * BLOCK_MS) / 1000);
+    this.step = Math.max(1, Math.round(format.sampleRate / ESTIMATE_RATE));
   }
 
   /** How much of the stream has been looked at, in milliseconds. */
   get positionMs(): number {
     return this.blocks * BLOCK_MS;
+  }
+
+  /** True while something is transmitting: its burst has not ended yet. */
+  get busy(): boolean {
+    return this.burst !== null;
   }
 
   /** Takes the next samples and returns the bursts that ended in them. */
@@ -144,15 +157,16 @@ export class BurstFinder {
   private power(block: Buffer): number {
     let sum = 0;
     let count = 0;
+    const stride = 2 * this.step;
     if (this.format.signed) {
-      for (let i = 0; i + 1 < block.length; i += 2 * STEP) {
+      for (let i = 0; i + 1 < block.length; i += stride) {
         const a = (block[i] << 24) >> 24;
         const b = (block[i + 1] << 24) >> 24;
         sum += a * a + b * b;
         count++;
       }
     } else {
-      for (let i = 0; i + 1 < block.length; i += 2 * STEP) {
+      for (let i = 0; i + 1 < block.length; i += stride) {
         const a = block[i] - 127.5;
         const b = block[i + 1] - 127.5;
         sum += a * a + b * b;

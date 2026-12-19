@@ -13,6 +13,8 @@ import { readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { AppPaths } from '../core/app-paths.js';
 import { EventsService } from '../core/events.service.js';
+import type { ListenGain } from '../settings/settings.schemas.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { decodeOok, type CodeCandidate, type IqFormat } from './ook-decoder.js';
 
 export type ReceiverKind = 'rtl-sdr' | 'hackrf' | 'file';
@@ -33,15 +35,24 @@ export interface CaptureStatus {
 export interface ListeningStatus {
   /** True while the receiver is listening. */
   active: boolean;
-  /** Where it is tuned; null while it is not listening. */
-  frequencyHz: number | null;
+  /**
+   * Where it listens: one frequency, or several that it takes turns on.
+   * Empty while it is not listening.
+   */
+  frequenciesHz: number[];
   /** The fans whose remotes it can hear there. */
   fanIds: string[];
-  /** Fans that ask for it but transmit too far from that frequency. */
+  /** Fans that ask for it but transmit too far from where it listens. */
   outOfRangeFanIds: string[];
+  /**
+   * When taking turns with a priority fan: the fans on its frequency, which
+   * gets most of the time. Empty otherwise.
+   */
+  priorityFanIds: string[];
   /** Why it is not listening although a fan asks for it. */
   problem: string | null;
-  lastHeard: { fanId: string; what: string; at: string } | null;
+  /** `strengthDb` is how far the press stood above the background. */
+  lastHeard: { fanId: string; what: string; at: string; strengthDb: number } | null;
 }
 
 /** Whoever keeps the receiver busy between recordings, and must let go for one. */
@@ -55,6 +66,8 @@ export interface StreamPlan {
   tool: string;
   args: string[];
   format: IqFormat;
+  /** Where the receiver is tuned: a little below the frequency asked for. */
+  centreHz: number;
   /** How far apart two remotes may be for one stream to take in both. */
   spanHz: number;
 }
@@ -94,7 +107,7 @@ interface UsbReceiver {
   signed: boolean;
   args: (centreHz: number, samples: number) => string[];
   /** The same, but going on until the tool is stopped. */
-  streamArgs: (centreHz: number) => string[];
+  streamArgs: (centreHz: number, gain: ListenGain) => string[];
 }
 
 const RECEIVERS: Record<'rtl-sdr' | 'hackrf', UsbReceiver> = {
@@ -112,10 +125,13 @@ const RECEIVERS: Record<'rtl-sdr' | 'hackrf', UsbReceiver> = {
       '-',
     ],
     // Small blocks, so a press is heard within a few hundredths of a second.
-    streamArgs: (centreHz) => [
+    // Without -g the tuner sets its own gain; the values are the R820T's,
+    // and rtl_sdr takes the nearest one another tuner has.
+    streamArgs: (centreHz, gain) => [
       '-f', String(centreHz),
       '-s', '1000000',
       '-b', '65536',
+      ...(gain === 'normal' ? [] : ['-g', gain === 'high' ? '40.2' : '49.6']),
       '-',
     ],
   },
@@ -135,13 +151,14 @@ const RECEIVERS: Record<'rtl-sdr' | 'hackrf', UsbReceiver> = {
       '-l', '24',
       '-g', '20',
     ],
-    streamArgs: (centreHz) => [
+    // The amplifier stays off: it sits next to this app's own transmitter.
+    streamArgs: (centreHz, gain) => [
       '-r', '-',
       '-f', String(centreHz),
       '-s', '2000000',
       '-a', '0',
-      '-l', '24',
-      '-g', '20',
+      '-l', gain === 'normal' ? '24' : gain === 'high' ? '32' : '40',
+      '-g', gain === 'normal' ? '20' : gain === 'high' ? '32' : '40',
     ],
   },
 };
@@ -215,6 +232,7 @@ export class CaptureService implements OnModuleInit, OnModuleDestroy {
   constructor(
     paths: AppPaths,
     private readonly events: EventsService,
+    private readonly settings: SettingsService,
   ) {
     this.recordingsDir = paths.dataFile('recordings');
   }
@@ -263,11 +281,13 @@ export class CaptureService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
     const receiver = RECEIVERS[status.receiver];
+    // Tuned a little to one side: receivers have a false signal at dead centre.
+    const centreHz = targetHz - receiver.sampleRate / 8;
     return {
       tool: receiver.tool,
-      // Tuned a little to one side: receivers have a false signal at dead centre.
-      args: receiver.streamArgs(targetHz - receiver.sampleRate / 8),
+      args: receiver.streamArgs(centreHz, this.settings.get().receiver.listenGain),
       format: { sampleRate: receiver.sampleRate, signed: receiver.signed },
+      centreHz,
       // From an eighth to three eighths of the sample rate above the tuning.
       spanHz: receiver.sampleRate / 4,
     };

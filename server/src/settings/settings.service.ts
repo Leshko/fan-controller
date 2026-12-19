@@ -29,12 +29,13 @@ export class SettingsService {
   }
 
   view(): SettingsView {
-    const { mqtt, rf, update, publicUrl } = this.settings;
+    const { mqtt, rf, update, receiver, publicUrl } = this.settings;
     const { password, ...mqttRest } = mqtt;
     return {
       mqtt: { ...mqttRest, hasPassword: password !== '' },
       rf,
       update,
+      receiver,
       publicUrl,
     };
   }
@@ -44,6 +45,7 @@ export class SettingsService {
       mqtt: { ...this.settings.mqtt, ...patch.mqtt },
       rf: { ...this.settings.rf, ...patch.rf },
       update: { ...this.settings.update, ...patch.update },
+      receiver: { ...this.settings.receiver, ...patch.receiver },
       publicUrl: (patch.publicUrl ?? this.settings.publicUrl).replace(/\/+$/, ''),
     };
     await this.store.save(this.settings);
@@ -77,6 +79,7 @@ export class SettingsService {
       // Only this is taken from what was stored: files written before the
       // repository went public also hold a repository name and a token here.
       update: { autoUpdate: stored.update?.autoUpdate ?? true },
+      receiver: { listenGain: 'normal', hopBands: false, priorityFanId: null, ...stored.receiver },
       publicUrl: stored.publicUrl ?? env.PUBLIC_URL ?? '',
     };
   }

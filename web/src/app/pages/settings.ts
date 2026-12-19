@@ -11,7 +11,7 @@ import { Api, errorText } from '../core/api';
 import type { Settings, SettingsPatch } from '../core/models';
 import { Store } from '../core/store';
 import { Toasts } from '../core/toasts';
-import { ReceiverStatus } from '../shell/receiver-status';
+import { ReceiverStatus, frequencyText, signalText } from '../shell/receiver-status';
 
 const STEP_TEXT: Record<string, string> = {
   checking: 'Checking for a new version…',
@@ -57,13 +57,18 @@ export class SettingsPage {
     const heard = listening.lastHeard;
     return {
       active: listening.active,
-      frequency:
-        listening.frequencyHz === null ? null : `${listening.frequencyHz / 1e6} MHz`,
+      frequency: frequencyText(listening.frequenciesHz),
+      takingTurns: listening.frequenciesHz.length > 1,
+      priority: names(listening.priorityFanIds),
       fans: names(listening.fanIds),
       outOfRange: names(listening.outOfRangeFanIds),
       problem: listening.problem,
       lastHeard: heard
-        ? { what: `${names([heard.fanId])}: ${heard.what}`, at: heard.at }
+        ? {
+            what: `${names([heard.fanId])}: ${heard.what}`,
+            at: heard.at,
+            signal: signalText(heard.strengthDb),
+          }
         : null,
     };
   });
@@ -116,6 +121,23 @@ export class SettingsPage {
       );
     } catch (error) {
       settings.update.autoUpdate = !autoUpdate;
+      this.toasts.error(errorText(error));
+    } finally {
+      this.saving.set(null);
+    }
+  }
+
+  /** The receiver's two settings are saved as they are changed, like the tick box above. */
+  protected async setReceiver(change: Partial<Settings['receiver']>): Promise<void> {
+    const settings = this.settings!;
+    const before = settings.receiver;
+    settings.receiver = { ...before, ...change };
+    this.saving.set('receiver');
+    try {
+      settings.receiver = (await this.api.saveSettings({ receiver: change })).receiver;
+      this.toasts.info('Saved. The receiver picks it up within a few seconds.');
+    } catch (error) {
+      settings.receiver = before;
       this.toasts.error(errorText(error));
     } finally {
       this.saving.set(null);

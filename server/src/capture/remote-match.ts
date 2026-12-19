@@ -89,10 +89,34 @@ export function controlFor(fan: Fan, heard: string[]): HeardControl | null {
  * `spanHz` wide, that takes in the most of these fans; a tie goes to the fan
  * listed first. Returns the fans inside it and the lowest of their frequencies.
  */
+export interface Band<T> {
+  frequencyHz: number;
+  inside: T[];
+  outside: T[];
+}
+
+/**
+ * Every stretch it takes to hear all of these fans, the one `chooseBand`
+ * picks first.
+ */
+export function allBands<T extends { rf: { frequencyHz: number } }>(
+  fans: T[],
+  spanHz: number,
+): Band<T>[] {
+  const bands: Band<T>[] = [];
+  let left = fans;
+  for (;;) {
+    const band = chooseBand(left, spanHz);
+    if (!band) return bands;
+    bands.push({ ...band, outside: fans.filter((fan) => !band.inside.includes(fan)) });
+    left = band.outside;
+  }
+}
+
 export function chooseBand<T extends { rf: { frequencyHz: number } }>(
   fans: T[],
   spanHz: number,
-): { frequencyHz: number; inside: T[]; outside: T[] } | null {
+): Band<T> | null {
   let best: T[] = [];
   for (const anchor of fans) {
     const low = anchor.rf.frequencyHz;

@@ -178,18 +178,25 @@
           @if (f.active) {
             <dl>
               <div>
-                <dt>Listening near</dt>
+                <dt>{{ f.takingTurns ? 'Taking turns between' : 'Listening near' }}</dt>
                 <dd>{{ f.frequency }}</dd>
               </div>
               <div>
                 <dt>Fans</dt>
                 <dd>{{ f.fans }}</dd>
               </div>
+              @if (f.priority) {
+                <div>
+                  <dt>Mostly on</dt>
+                  <dd>{{ f.priority }}</dd>
+                </div>
+              }
               <div>
                 <dt>Last heard</dt>
                 <dd>
                   @if (f.lastHeard; as heard) {
                     {{ heard.what }}, {{ heard.at | date: 'MMM d, h:mm a' }}
+                    <span class="muted">({{ heard.signal }})</span>
                   } @else {
                     Nothing yet
                   }
@@ -198,9 +205,9 @@
             </dl>
             @if (f.outOfRange) {
               <p class="notice error">
-                Not listening for {{ f.outOfRange }}: one receiver follows one
-                frequency at a time, and that remote transmits too far from
-                {{ f.frequency }}.
+                Not listening for {{ f.outOfRange }}: that remote transmits too
+                far from {{ f.frequency }} to be heard at the same time. Tick
+                <em>Take turns between frequencies</em> below to cover both.
               </p>
             }
           } @else {
@@ -210,6 +217,71 @@
           }
         }
       }
+
+      <div class="sub">
+        <label class="field">
+          <span>Listening gain</span>
+          <select
+            name="listenGain"
+            [disabled]="saving() !== null"
+            [ngModel]="settings.receiver.listenGain"
+            (ngModelChange)="setReceiver({ listenGain: $event })"
+          >
+            <option value="normal">Normal</option>
+            <option value="high">High</option>
+            <option value="max">Highest</option>
+          </select>
+          <small>
+            How much the receiver amplifies while it listens for remotes. More
+            can reach further rooms, but it amplifies the background noise too:
+            change it, press the remote from the far room, and compare the
+            signal figure under <em>Last heard</em>. Recording a code is not
+            affected.
+          </small>
+        </label>
+        <label class="check">
+          <input
+            type="checkbox"
+            name="hopBands"
+            [disabled]="saving() !== null"
+            [ngModel]="settings.receiver.hopBands"
+            (ngModelChange)="setReceiver({ hopBands: $event })"
+          />
+          <span>
+            Take turns between frequencies
+            <small>
+              For fans whose remotes are on different bands (say 303.9 and
+              433.92 MHz), which one receiver cannot hear at once. It listens to
+              each for a few seconds in turn, so every fan is covered, but a
+              quick press is missed whenever the receiver is on the other band:
+              more often than not. Holding the button for about five seconds
+              always gets through. Leave it off to follow one band reliably.
+            </small>
+          </span>
+        </label>
+        <label class="field">
+          <span>Give priority to</span>
+          <select
+            name="priorityFanId"
+            [disabled]="saving() !== null"
+            [ngModel]="settings.receiver.priorityFanId ?? ''"
+            (ngModelChange)="setReceiver({ priorityFanId: $event || null })"
+          >
+            <option value="">No fan</option>
+            @for (fan of store.fans() ?? []; track fan.id) {
+              <option [value]="fan.id">{{ fan.name }}</option>
+            }
+          </select>
+          <small>
+            The fan whose remote matters most. When taking turns, its frequency
+            gets about 12 seconds between every 3-second turn of another, so
+            most of its presses are heard and most of the others’ are not;
+            holding the button on another fan’s remote then takes up to 15
+            seconds. With taking turns off, it is the fan whose frequency is
+            listened to. It only counts for a fan that listens for its remote.
+          </small>
+        </label>
+      </div>
     </section>
 
     <!-- Updates -->
