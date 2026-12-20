@@ -281,26 +281,39 @@
           alt="The closed case from the back, its antenna connector above the Ethernet port. Opens more views."
         />
       </a>
-      <ul class="files">
-        @for (item of caseFiles; track item.file) {
-          <li>
-            <div>
-              <strong>{{ item.name }}</strong>
-              <small>{{ item.what }}</small>
-            </div>
-            <a
-              class="btn"
-              [href]="'case/' + item.file"
-              [download]="item.file"
-              [attr.aria-label]="'Download ' + item.name"
-              >Download</a
-            >
-          </li>
-        }
-      </ul>
+      <a class="picture" href="case/rack.png" target="_blank" rel="noopener">
+        <img
+          src="case/rack.png"
+          width="1520"
+          height="1180"
+          loading="lazy"
+          alt="The rack version: a faceplate with the ports and the antenna in front, and the case behind it. Opens larger."
+        />
+      </a>
+      @for (group of caseGroups; track group.title) {
+        <h3>{{ group.title }}</h3>
+        <ul class="files">
+          @for (item of group.files; track item.file) {
+            <li>
+              <div>
+                <strong>{{ item.name }}</strong>
+                <small>{{ item.what }}</small>
+              </div>
+              <a
+                class="btn"
+                [href]="'case/' + item.file"
+                [download]="item.file"
+                [attr.aria-label]="'Download ' + item.name"
+                >Download</a
+              >
+            </li>
+          }
+        </ul>
+      }
       <p class="small">
         You need M3 screws with Allen-key heads: four of 20 mm for the case, and for
-        the module two of 6 mm, or two of 8 mm with the clamp. Print in PETG, as the
+        the module two of 6 mm, or two of 8 mm with the clamp. The rack faceplate
+        takes four more of 12 mm, besides your rack’s own screws. Print in PETG, as the
         files are turned, without supports.
       </p>
     </section>

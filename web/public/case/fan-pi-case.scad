@@ -8,11 +8,14 @@
 // The module takes two 6 long through its own holes or, if M3 does not fit those,
 // two 8 long through the clamp. The Pi sits on pegs; its holes are too small.
 //
+// The rack parts make the same case for 1U of a 10 inch rack: a faceplate on the
+// port side, held by four M3 screws 12 long, with the ports and antenna in front.
+//
 // All sizes in mm. x runs from the SD card end (0) to the USB end (85), y from
 // the HDMI side (0) to the GPIO side (56), z up from the table.
 
 /* [What to show] */
-part = "assembly"; // [assembly, base, lid, clamp, fit_test, mock_pi, mock_card, mock_module, mock_wires, mock_screws, lid_in_place]
+part = "assembly"; // [assembly, base, lid, clamp, fit_test, rack_assembly, rack_base, rack_lid, rack_panel, mock_pi, mock_card, mock_module, mock_wires, mock_screws, lid_in_place]
 
 /* [Radio module: measure yours] */
 // Board size, without the antenna connector
@@ -60,7 +63,17 @@ slope_floor = 1.5;
 // Extra length at the SD card end, for two of the screws
 front_room = 7.6;
 
+/* [10 inch rack faceplate] */
+panel_width = 254;
+panel_height = 43.65;
+panel_thick = 4;
+// Between the middles of the left and right screws of the rack
+rack_holes = 236.5;
+rack_slot = [11, 6.8];
+antenna_hole = 12;
+
 /* [Hidden] */
+rack = part[0] == "r" && part[1] == "a" && part[2] == "c" && part[3] == "k";
 $fn = 48;
 pi_x = 85; pi_y = 56; pi_thick = 1.6;
 under_pi = 4;
@@ -154,8 +167,60 @@ module ear() {
   }
 }
 
+// For the rack: blocks instead of the ears, flat at the back for the faceplate
+back_outside = back_inside + wall;
+module rack_blocks() for (side = [0, 1]) translate([0, side * pi_y, 0]) mirror([0, side, 0]) {
+  out = -5.3 - boss;
+  bevel = slope_floor + 0.2;
+  // Nearly follows the case's slope; exactly level with it would leave slivers
+  top = height - slope_sides - 0.3;
+  hull() {
+    rack_layer(0, out + bevel);
+    rack_layer(bevel, out);
+    rack_layer(top + out + gap + wall - 1.2, out);
+    rack_layer(top + gap + wall - 0.7, -0.7);
+  }
+}
+module rack_layer(z, y) translate([0, 0, z]) linear_extrude(0.01)
+  polygon([[60, -0.6], [back_outside, -0.6], [back_outside, y], [67, y]]);
+
+// Where the faceplate's screws go: two into the base, two into the lid
+panel_screws = [for (y = [-5.3, pi_y + 5.3], z = [7.5, 27]) [y, z]];
+module panel_screw_holes() if (rack) for (p = panel_screws)
+  translate([back_outside - 9.5, p[0], p[1]]) rotate([0, 90, 0]) cylinder(d = screw_thread, h = 20);
+
+module rack_panel() {
+  mid_y = pi_y / 2;
+  mid_z = height / 2;
+  x = back_outside;
+  difference() {
+    union() {
+      box(x, x + panel_thick, mid_y - panel_width / 2, mid_y + panel_width / 2, mid_z - panel_height / 2, mid_z + panel_height / 2);
+      // Ribs against bending, between the case and the rack's rails
+      for (side = [-1, 1], z = [-1, 1])
+        translate([x - 4, mid_y + side * 69 - 29, mid_z + z * (panel_height / 2 - 2) - 2]) cube([5, 58, 4]);
+    }
+    // Ports
+    box(x - 1, x + 20, 0, pi_y + 1, pi_top - 2.1, pi_top + 18.9);
+    translate([x - 1, module_y, sma_z]) rotate([0, 90, 0]) cylinder(d = antenna_hole, h = 20);
+    for (p = panel_screws) translate([x - 1, p[0], p[1]]) rotate([0, 90, 0]) cylinder(d = screw_through, h = 20);
+    for (side = [-1, 1]) {
+      // Rack screws: 6.35 from the edges of the unit
+      for (z = [-15.875, 15.875]) hull() for (s = [-1, 1])
+        translate([x - 1, mid_y + side * rack_holes / 2 + s * (rack_slot[0] - rack_slot[1]) / 2, mid_z + z])
+          rotate([0, 90, 0]) cylinder(d = rack_slot[1], h = 20);
+      // To lead a cable through to the back
+      hull() for (s = [-1, 1]) translate([x - 1, mid_y + side * 70 + s * 11, mid_z])
+        rotate([0, 90, 0]) cylinder(d = 18, h = 20);
+    }
+  }
+}
+// Face down, turned to fit a 220 mm bed from corner to corner
+module rack_panel_print() rotate(45) translate([0, 0, back_outside + panel_thick]) rotate([0, 90, 0])
+  translate([0, -pi_y / 2, -height / 2]) rack_panel();
+
 // The full case, solid, with its ears
-module solid_case() { body(0, 0, height); ears(); }
+module solid_case() { body(0, 0, height); if (rack) rack_blocks(); else ears(); }
 
 module bosses(z0, z1) intersection() {
   solid_case();
@@ -188,6 +253,7 @@ module base() difference() {
     }
   }
   ports();
+  panel_screw_holes();
   // SD card: a notch open to the front and below
   box(-50, 3, 18.6, 37.4, -1, pi_bottom + 0.4);
   for (c = case_screws) translate([c[0], c[1], -0.01]) {
@@ -238,6 +304,7 @@ module lid() difference() {
     }
   }
   ports();
+  panel_screw_holes();
   // Room for the pegs
   for (h = holes) translate([h[0], h[1], 0]) cylinder(d = 3, h = pi_top + 4);
   for (c = case_screws) translate([c[0], c[1], 0]) cylinder(d = screw_thread, h = screw_pocket_deep + 21.2);
@@ -314,6 +381,11 @@ module mock_screws() {
   for (c = case_screws) translate([c[0], c[1], screw_pocket_deep]) mock_screw(20);
   for (s = [-1, 1]) translate([board_end + clamp_x, module_y + s * clamp_side, board_bottom - clamp_thick - 0.04]) mock_screw(8);
 }
+module mock_rack_screws() for (p = panel_screws)
+  translate([back_outside + panel_thick + 0.02, p[0], p[1]]) rotate([0, -90, 0]) mock_screw(12);
+// The rack's rails behind the faceplate
+module mock_rack_rails() for (side = [-1, 1])
+  translate([back_outside - 20.02, pi_y / 2 + side * 120 - 9, -20]) cube([20, 18, 90]);
 module mock_screw(long) {
   translate([0, 0, -3.02]) cylinder(d = 5.7, h = 3);
   translate([0, 0, -0.1]) cylinder(d = 2.6, h = long + 0.1);
@@ -328,12 +400,20 @@ if (part == "clamp") clamp();
 if (part == "clamp_in_place") clamp_in_place();
 if (part == "lid_in_place") lid();
 if (part == "fit_test") fit_test();
+if (part == "rack_base") base();
+if (part == "rack_lid") lid_print();
+if (part == "rack_lid_in_place") lid();
+if (part == "rack_panel") rack_panel_print();
+if (part == "rack_panel_in_place") rack_panel();
+if (part == "mock_rack_screws") mock_rack_screws();
+if (part == "mock_rack_rails") mock_rack_rails();
 if (part == "mock_pi") mock_pi();
 if (part == "mock_card") mock_card();
 if (part == "mock_module") mock_module();
 if (part == "mock_wires") mock_wires();
-if (part == "assembly") {
+if (part == "assembly" || part == "rack_assembly") {
   color("SteelBlue") base();
+  if (rack) color("Gray") rack_panel();
   color("LightSteelBlue", 0.45) lid();
   color("Green") mock_pi();
   color("Black") mock_card();

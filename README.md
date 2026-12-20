@@ -256,6 +256,22 @@ Allen-key heads, which cut their own thread: four of 20 mm close the case, and
 two of 6 mm go through the module's holes, or two of 8 mm through the clamp if
 M3 does not fit them.
 
+The same case also comes for 1U of a 10 inch rack, with the ports and the antenna
+in front. Print these instead of the base and lid above:
+
+![The rack version, from the front and from behind](web/public/case/rack.png)
+
+| File | |
+| --- | --- |
+| [`rack-1-base.stl`](web/public/case/rack-1-base.stl) | Holds the Pi |
+| [`rack-2-lid.stl`](web/public/case/rack-2-lid.stl) | Holds the module |
+| [`rack-3-faceplate.stl`](web/public/case/rack-3-faceplate.stl) | 254 mm wide; turned to fit a 220 mm bed corner to corner |
+
+Four more M3 screws, 12 mm long, hold the faceplate to the case. It is made for
+racks with 236.5 mm between the left and right screws. Some racks sold as
+10 inch are wider: measure yours, and change `rack_holes` and `panel_width` in the
+design if it differs.
+
 ### Controllers installed before 2.4.0
 
 A controller installed before this existed needs the installer run once more, so

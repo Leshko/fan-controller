@@ -48,11 +48,29 @@ const HEADER: Pin[][] = Array.from({ length: 13 }, (_, row) =>
 
 /** Files of the `public/case` folder. */
 const CASE_FILES = [
-  { file: '1-fit-test.stl', name: 'Fit test', what: 'Small. Print it first, to try your module' },
-  { file: '2-base.stl', name: 'Base', what: 'Holds the Pi' },
-  { file: '3-lid.stl', name: 'Lid', what: 'Holds the module' },
-  { file: '4-module-clamp.stl', name: 'Module clamp', what: 'Spare. The fit test includes one' },
-  { file: 'fan-pi-case.scad', name: 'Design', what: 'For OpenSCAD, to change any size' },
+  {
+    title: 'For either case',
+    files: [
+      { file: '1-fit-test.stl', name: 'Fit test', what: 'Small. Print it first, to try your module' },
+      { file: '4-module-clamp.stl', name: 'Module clamp', what: 'Spare. The fit test includes one' },
+      { file: 'fan-pi-case.scad', name: 'Design', what: 'For OpenSCAD, to change any size' },
+    ],
+  },
+  {
+    title: 'Desktop case',
+    files: [
+      { file: '2-base.stl', name: 'Base', what: 'Holds the Pi' },
+      { file: '3-lid.stl', name: 'Lid', what: 'Holds the module' },
+    ],
+  },
+  {
+    title: '10 inch rack case, 1U',
+    files: [
+      { file: 'rack-1-base.stl', name: 'Rack base', what: 'Holds the Pi' },
+      { file: 'rack-2-lid.stl', name: 'Rack lid', what: 'Holds the module' },
+      { file: 'rack-3-faceplate.stl', name: 'Rack faceplate', what: 'Turned to fit a 220 mm bed' },
+    ],
+  },
 ];
 
 /** How long the app may take to come back after restarting itself. */
@@ -72,7 +90,7 @@ export class ModuleSetupPage {
   private readonly toasts = inject(Toasts);
 
   protected readonly wires = WIRES;
-  protected readonly caseFiles = CASE_FILES;
+  protected readonly caseGroups = CASE_FILES;
   protected readonly header = HEADER;
   protected readonly powers = MODULE_POWERS;
 
