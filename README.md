@@ -233,6 +233,31 @@ shows this wiring, turns SPI on, looks for the module, and tries each fan at the
 power you choose. Start low and raise it only if a fan does not respond. Codes
 and fans stay as they are, and the same page goes back to the Pi's own pin.
 
+### A case to print
+
+[`web/public/case`](web/public/case) has a case for a Raspberry Pi 3B or 3B+ that
+holds the module in its lid, with the antenna out of the back above the ports.
+The same files can be downloaded from the module setup page.
+
+![The case from all sides](web/public/case/preview.png)
+
+| File | |
+| --- | --- |
+| [`1-fit-test.stl`](web/public/case/1-fit-test.stl) | Print this first: it shows whether your module fits |
+| [`2-base.stl`](web/public/case/2-base.stl) | Holds the Pi |
+| [`3-lid.stl`](web/public/case/3-lid.stl) | Holds the module |
+| [`4-module-clamp.stl`](web/public/case/4-module-clamp.stl) | Spare; the fit test includes one |
+| [`fan-pi-case.scad`](web/public/case/fan-pi-case.scad) | The design, for [OpenSCAD](https://openscad.org): every size can be changed |
+
+It is made for the blue boards of about 30 × 15 mm with an SMA connector. They
+differ, and this design has not been printed yet, so start with the fit test.
+Print in PETG, as the files are turned, without supports. It takes M3 screws with
+Allen-key heads, which cut their own thread: four of 20 mm close the case, and
+two of 6 mm go through the module's holes, or two of 8 mm through the clamp if
+M3 does not fit them.
+
+### Controllers installed before 2.4.0
+
 A controller installed before this existed needs the installer run once more, so
 that the app is allowed to turn SPI on:
 

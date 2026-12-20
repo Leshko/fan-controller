@@ -27,13 +27,14 @@ interface Pin {
   danger?: boolean;
 }
 
+/** `number` is the usual numbering of boards that print 1 to 8 instead of names. */
 const WIRES = [
-  { module: 'VCC', pin: 17, what: '3.3 V power' },
-  { module: 'GND', pin: 20, what: 'Ground' },
-  { module: 'MOSI', also: 'or SI', pin: 19, what: 'GPIO10' },
-  { module: 'MISO', also: 'or SO, GDO1', pin: 21, what: 'GPIO9' },
-  { module: 'SCK', also: 'or SCLK', pin: 23, what: 'GPIO11' },
-  { module: 'CSN', also: 'or CS', pin: 24, what: 'GPIO8' },
+  { module: 'VCC', number: 2, pin: 17, what: '3.3 V power' },
+  { module: 'GND', number: 1, pin: 20, what: 'Ground' },
+  { module: 'MOSI', also: 'or SI', number: 6, pin: 19, what: 'GPIO10' },
+  { module: 'MISO', also: 'or SO, GDO1', number: 7, pin: 21, what: 'GPIO9' },
+  { module: 'SCK', also: 'or SCLK', number: 5, pin: 23, what: 'GPIO11' },
+  { module: 'CSN', also: 'or CS', number: 4, pin: 24, what: 'GPIO8' },
 ];
 
 /** The top 13 rows of the Pi's header, odd pins on the left. */
@@ -44,6 +45,15 @@ const HEADER: Pin[][] = Array.from({ length: 13 }, (_, row) =>
     danger: number === 2 || number === 4,
   })),
 );
+
+/** Files of the `public/case` folder. */
+const CASE_FILES = [
+  { file: '1-fit-test.stl', name: 'Fit test', what: 'Small. Print it first, to try your module' },
+  { file: '2-base.stl', name: 'Base', what: 'Holds the Pi' },
+  { file: '3-lid.stl', name: 'Lid', what: 'Holds the module' },
+  { file: '4-module-clamp.stl', name: 'Module clamp', what: 'Spare. The fit test includes one' },
+  { file: 'fan-pi-case.scad', name: 'Design', what: 'For OpenSCAD, to change any size' },
+];
 
 /** How long the app may take to come back after restarting itself. */
 const RESTART_TIMEOUT_MS = 90_000;
@@ -62,6 +72,7 @@ export class ModuleSetupPage {
   private readonly toasts = inject(Toasts);
 
   protected readonly wires = WIRES;
+  protected readonly caseFiles = CASE_FILES;
   protected readonly header = HEADER;
   protected readonly powers = MODULE_POWERS;
 

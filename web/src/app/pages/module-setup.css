@@ -171,7 +171,22 @@ figcaption {
   user-select: all;
 }
 
-.fans {
+.picture {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 10px;
+}
+
+.fans,
+.files {
   display: grid;
   gap: 0;
   margin: 0;
@@ -179,7 +194,8 @@ figcaption {
   list-style: none;
 }
 
-.fans li {
+.fans li,
+.files li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -188,7 +204,8 @@ figcaption {
   border-top: 1px solid var(--border);
 }
 
-.fans li > div:first-child {
+.fans li > div:first-child,
+.files li > div {
   display: grid;
   flex: 1 1 130px;
   overflow-wrap: anywhere;

@@ -12,14 +12,15 @@
       <h2><span class="step">1</span> Connect the module</h2>
       <p>
         Unplug the Pi first. Take the old antenna off pin 7, then join each
-        module pin to the Pi pin below. Go by the labels printed on the module:
-        the order of its pins differs between boards.
+        module pin to the Pi pin below. If the module has names printed on it, go
+        by those and ignore the numbers.
       </p>
       <div class="wiring">
         <table>
           <thead>
             <tr>
               <th scope="col">Module</th>
+              <th scope="col">Its no.</th>
               <th scope="col">Pi pin</th>
             </tr>
           </thead>
@@ -32,6 +33,7 @@
                     <small>{{ wire.also }}</small>
                   }
                 </th>
+                <td>{{ wire.number }}</td>
                 <td>
                   <strong>{{ wire.pin }}</strong> <small>{{ wire.what }}</small>
                 </td>
@@ -55,11 +57,16 @@
           <figcaption>Pin 1 is at the corner of the Pi, beside the SD card end.</figcaption>
         </figure>
       </div>
+      <p class="notice">
+        Only numbers 1 to 8 on your module? The numbers here are the usual order,
+        but some boards differ. Check them against the seller’s pin diagram before
+        you plug the Pi in.
+      </p>
       <p class="notice error">
         Never connect VCC to pin 2 or 4. Those carry 5 V and can destroy the module.
       </p>
       <p>
-        Leave GDO0 and GDO2 unconnected. Attach the module’s antenna, then plug
+        Leave GDO0 and GDO2 (usually numbers 3 and 8) unconnected. Attach the module’s antenna, then plug
         the Pi back in, wait a minute or so, and reload this page.
       </p>
     </section>
@@ -255,6 +262,47 @@
           </button>
         </div>
       }
+    </section>
+
+    <section class="panel">
+      <h2>Print a case</h2>
+      <p>
+        For a Raspberry Pi 3B or 3B+ with a blue CC1101 board of about 30 × 15 mm.
+        The module sits in the lid, with its antenna out of the back.
+        This design has not been printed yet, and boards differ, so start with the
+        fit test.
+      </p>
+      <a class="picture" href="case/preview.png" target="_blank" rel="noopener">
+        <img
+          src="case/closed.png"
+          width="760"
+          height="528"
+          loading="lazy"
+          alt="The closed case from the back, its antenna connector above the Ethernet port. Opens more views."
+        />
+      </a>
+      <ul class="files">
+        @for (item of caseFiles; track item.file) {
+          <li>
+            <div>
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.what }}</small>
+            </div>
+            <a
+              class="btn"
+              [href]="'case/' + item.file"
+              [download]="item.file"
+              [attr.aria-label]="'Download ' + item.name"
+              >Download</a
+            >
+          </li>
+        }
+      </ul>
+      <p class="small">
+        You need M3 screws with Allen-key heads: four of 20 mm for the case, and for
+        the module two of 6 mm, or two of 8 mm with the clamp. Print in PETG, as the
+        files are turned, without supports.
+      </p>
     </section>
   </div>
 }
