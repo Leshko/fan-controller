@@ -12,7 +12,8 @@
 #   1. installs Node.js 22 if it is not already there
 #   2. puts the release in /opt/fancontroller/releases/<version>
 #   3. creates the `fancontroller` service account and lets it run sendook,
-#      and only sendook, as root (rpitx needs root to drive the radio)
+#      as root (rpitx needs root to drive the radio), and a script that turns
+#      SPI on for a CC1101 radio module, and nothing else
 #   4. registers a systemd service that starts on boot and restarts on failure
 #   5. installs the tools for a USB radio receiver (RTL-SDR or HackRF), so
 #      codes can be recorded from a remote in the web UI
@@ -32,6 +33,7 @@ SERVICE=fancontroller
 UNIT="/etc/systemd/system/$SERVICE.service"
 ENV_FILE="/etc/default/$SERVICE"
 SUDOERS="/etc/sudoers.d/$SERVICE"
+SPI_HELPER="/usr/local/sbin/$SERVICE-enable-spi"
 TUNER_BLACKLIST="/etc/modprobe.d/$SERVICE-rtlsdr.conf"
 GITHUB_API="https://api.github.com"
 NODE_MAJOR=22
@@ -56,7 +58,7 @@ uninstall() {
   local purge="${1:-}"
   say "Stopping and removing the $SERVICE service"
   systemctl disable --now "$SERVICE" 2>/dev/null || true
-  rm -f "$UNIT" "$SUDOERS" "$ENV_FILE" "$TUNER_BLACKLIST"
+  rm -f "$UNIT" "$SUDOERS" "$ENV_FILE" "$TUNER_BLACKLIST" "$SPI_HELPER"
   systemctl daemon-reload
   if [ "$purge" = "--purge" ]; then
     case "$ROOT" in
@@ -229,6 +231,35 @@ setup_receiver() {
   fi
 }
 
+# ---- CC1101 radio module -----------------------------------------------------
+
+# Optional hardware, set up from the web UI. Turning SPI on needs root, so a
+# script that does only that is put where the service account cannot change it
+# (anything under $ROOT it could), and sudo lets the account run it.
+setup_module() {
+  if getent group spi >/dev/null 2>&1; then
+    usermod -aG spi "$RUN_USER"
+  fi
+  command -v python3 >/dev/null 2>&1 || apt-get install -y python3 ||
+    warn "Could not install python3, which a CC1101 module needs."
+  if ! command -v raspi-config >/dev/null 2>&1; then
+    rm -f "$SPI_HELPER"
+    return
+  fi
+  cat >"$WORK/enable-spi" <<EOF
+#!/bin/sh
+# Written by the Fan Controller installer. Turns SPI on for a CC1101 radio
+# module and lets the $RUN_USER account use it. Takes no arguments.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+raspi-config nonint do_spi 0
+modprobe spidev 2>/dev/null || true
+usermod -aG spi $RUN_USER
+EOF
+  install -o root -g root -m 755 "$WORK/enable-spi" "$SPI_HELPER"
+}
+
 # ---- Main --------------------------------------------------------------------
 
 [ "$(id -u)" -eq 0 ] || die "Run this with sudo"
@@ -281,6 +312,7 @@ chown -R "$RUN_USER":"$RUN_USER" "$ROOT"
 chmod 750 "$ROOT/data"
 
 setup_receiver
+setup_module
 
 # sendook, and permission to run exactly that as root.
 SENDOOK="$(find_sendook)"
@@ -293,6 +325,10 @@ elif [ ! -x "$SENDOOK" ]; then
 fi
 [[ "$SENDOOK" =~ ^/[A-Za-z0-9_./-]+$ ]] || die "Unsupported characters in the sendook path: $SENDOOK"
 printf '%s ALL=(root) NOPASSWD: %s\n' "$RUN_USER" "$SENDOOK" >"$WORK/sudoers"
+if [ -x "$SPI_HELPER" ]; then
+  # The empty quotes allow it without arguments only.
+  printf '%s ALL=(root) NOPASSWD: %s ""\n' "$RUN_USER" "$SPI_HELPER" >>"$WORK/sudoers"
+fi
 if command -v visudo >/dev/null 2>&1; then
   visudo -cf "$WORK/sudoers" >/dev/null || die "Could not write a valid sudo rule"
   install -m 440 "$WORK/sudoers" "$SUDOERS"

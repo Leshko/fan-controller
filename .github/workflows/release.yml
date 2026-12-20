@@ -25,6 +25,7 @@ jobs:
         run: |
           npm ci
           npm test
+          python3 test/cc1101_test.py
           npm run test:e2e
           npm run build
 

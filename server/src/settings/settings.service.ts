@@ -70,6 +70,9 @@ export class SettingsService {
         ...stored.mqtt,
       },
       rf: {
+        transmitter: 'rpitx',
+        // Low on purpose: raise it only if a fan does not respond.
+        cc1101PowerDbm: -15,
         sendookPath: env.SENDOOK_PATH ?? '/home/pi/rpitx/sendook',
         useSudo: env.SENDOOK_SUDO === '1',
         // Anything that is not a Pi has no radio: default to logging only.

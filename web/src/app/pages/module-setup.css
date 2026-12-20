@@ -1,0 +1,200 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+h1 {
+  margin-bottom: 16px;
+}
+
+.sections {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 0.9375rem;
+}
+
+.step.done {
+  background: var(--ok);
+  color: var(--surface);
+}
+
+.wiring {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+tbody th {
+  font-weight: 650;
+}
+
+small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+td small {
+  margin-left: 8px;
+}
+
+tbody th small {
+  margin-left: 4px;
+}
+
+figure {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+figcaption {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+/* Label, pin, pin, label: the right-hand pair is swapped by `order`. */
+.header {
+  display: grid;
+  grid-template-columns: 52px 28px 28px 52px;
+  gap: 3px 6px;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.label.left {
+  grid-column: 1;
+  text-align: right;
+}
+
+.label:not(.left) {
+  grid-column: 4;
+}
+
+.label.left + .pin {
+  grid-column: 2;
+}
+
+.label:not(.left) + .pin {
+  grid-column: 3;
+}
+
+.header {
+  grid-auto-flow: dense;
+}
+
+.pin {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.pin.used {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.pin.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.notice.ok,
+.good {
+  color: var(--ok);
+}
+
+.bad {
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.command {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.fans {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fans li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.fans li > div:first-child {
+  display: grid;
+  flex: 1 1 130px;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  margin: 0;
+  font-size: 0.875rem;
+}

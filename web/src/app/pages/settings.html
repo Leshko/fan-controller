@@ -116,25 +116,59 @@
     <!-- Radio -->
     <form class="panel" (ngSubmit)="saveRadio()">
       <h2>Radio</h2>
-      <p>Codes are transmitted with rpitx’s <code>sendook</code> on the Pi.</p>
-
       <label class="field">
-        <span>Path to sendook</span>
-        <input
-          type="text"
-          name="sendookPath"
-          autocomplete="off"
-          spellcheck="false"
-          [(ngModel)]="settings.rf.sendookPath"
-        />
+        <span>Transmit with</span>
+        <select name="transmitter" [(ngModel)]="settings.rf.transmitter">
+          <option value="rpitx">The Pi’s own pin (rpitx)</option>
+          <option value="cc1101">CC1101 radio module</option>
+        </select>
+        <small>
+          @if (settings.rf.transmitter === 'cc1101') {
+            A small radio board on the Pi’s SPI pins, with a cleaner signal and
+            adjustable strength.
+          } @else {
+            Needs no extra hardware, but the signal is unfiltered and its
+            strength is fixed.
+          }
+        </small>
       </label>
-      <label class="check">
-        <input type="checkbox" name="useSudo" [(ngModel)]="settings.rf.useSudo" />
-        <span>
-          Run it with sudo
-          <small>rpitx needs root. The installer allows this one command without a password.</small>
-        </span>
-      </label>
+
+      <div class="actions">
+        <a class="btn" routerLink="/settings/module">Set up a CC1101 module</a>
+      </div>
+
+      @if (settings.rf.transmitter === 'cc1101') {
+        <label class="field">
+          <span>Transmit power</span>
+          <select name="cc1101PowerDbm" [(ngModel)]="settings.rf.cc1101PowerDbm">
+            @for (power of modulePowers; track power.dbm) {
+              <option [ngValue]="power.dbm">{{ power.label }}</option>
+            }
+          </select>
+          <small>
+            Use the lowest one every fan still responds to: the less power, the
+            less is heard outside the house.
+          </small>
+        </label>
+      } @else {
+        <label class="field">
+          <span>Path to sendook</span>
+          <input
+            type="text"
+            name="sendookPath"
+            autocomplete="off"
+            spellcheck="false"
+            [(ngModel)]="settings.rf.sendookPath"
+          />
+        </label>
+        <label class="check">
+          <input type="checkbox" name="useSudo" [(ngModel)]="settings.rf.useSudo" />
+          <span>
+            Run it with sudo
+            <small>rpitx needs root. The installer allows this one command without a password.</small>
+          </span>
+        </label>
+      }
       <label class="check">
         <input type="checkbox" name="dryRun" [(ngModel)]="settings.rf.dryRun" />
         <span>

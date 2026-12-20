@@ -7,8 +7,9 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
-import type { Settings, SettingsPatch } from '../core/models';
+import { MODULE_POWERS, type Settings, type SettingsPatch } from '../core/models';
 import { Store } from '../core/store';
 import { Toasts } from '../core/toasts';
 import { ReceiverStatus, frequencyText, signalText } from '../shell/receiver-status';
@@ -24,7 +25,7 @@ const STEP_TEXT: Record<string, string> = {
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DatePipe, ReceiverStatus],
+  imports: [FormsModule, RouterLink, DatePipe, ReceiverStatus],
   templateUrl: './settings.html',
   styleUrl: './settings.css',
 })
@@ -39,6 +40,7 @@ export class SettingsPage {
   protected readonly loadError = signal<string | null>(null);
   /** The password is write-only: blank means "leave as it is". */
   protected mqttPassword = '';
+  protected readonly modulePowers = MODULE_POWERS;
   protected readonly saving = signal<string | null>(null);
 
   protected readonly updateBusy = computed(

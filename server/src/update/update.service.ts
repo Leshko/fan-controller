@@ -25,6 +25,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { AppPaths } from '../core/app-paths.js';
 import { EventsService } from '../core/events.service.js';
+import { restartApp } from '../core/restart.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { isNewer, parseVersion } from './version.util.js';
 
@@ -88,12 +89,7 @@ export class UpdateService implements OnApplicationBootstrap, OnModuleDestroy {
   private state: UpdateStatus;
 
   /** Ends the process so the service manager starts the new release. */
-  restart: () => void = () => {
-    // SIGTERM runs the shutdown hooks (MQTT says "offline", streams close)...
-    process.kill(process.pid, 'SIGTERM');
-    // ...and this makes sure a stuck hook cannot keep the old release alive.
-    setTimeout(() => process.exit(0), 5_000).unref();
-  };
+  restart: () => void = restartApp;
 
   constructor(
     private readonly paths: AppPaths,

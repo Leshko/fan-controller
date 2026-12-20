@@ -23,7 +23,8 @@ and Home Assistant in front of that.
 
 ## Install on the Pi
 
-You need a Pi with rpitx already working (`sendook` built). Then, on the Pi:
+You need a Pi with rpitx already working (`sendook` built), or a
+[CC1101 module](#transmitting-with-a-cc1101-module). Then, on the Pi:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Leshko/fan-controller/main/deploy/install.sh | sudo bash
@@ -33,8 +34,9 @@ That is the whole install. The script:
 
 1. installs Node.js 22 if it is missing (including on a Pi Zero / Pi 1),
 2. downloads the newest release and checks it against its SHA-256,
-3. creates a `fancontroller` service account that may run `sendook`, and only
-   `sendook`, as root (rpitx needs root to drive the radio),
+3. creates a `fancontroller` service account that may run two things as root:
+   `sendook` (rpitx needs root to drive the radio) and a script that only turns
+   SPI on, for a [CC1101 module](#transmitting-with-a-cc1101-module),
 4. registers a systemd service, so the app **starts on every boot** and is
    restarted if it ever stops,
 5. installs the tools for a USB radio receiver (`rtl-sdr`, `hackrf`) and lets
@@ -203,6 +205,41 @@ the others' are not unless the button is held (up to fifteen seconds). With
 taking turns off, the priority fan's frequency is simply the one listened to,
 rather than the one that covers the most fans.
 
+## Transmitting with a CC1101 module
+
+Out of the box the Pi makes the radio signal on a bare pin (GPIO4) with rpitx.
+That needs no hardware, but the signal carries strong harmonics and its strength
+is fixed. A CC1101 board has a real transmitter with adjustable power. Get a
+3.3 V one for 433 MHz with an antenna. The chip covers 300-348, 387-464 and
+779-928 MHz; away from the frequency the board is built for, reach is shorter.
+
+Wire it with the Pi unplugged, going by the labels on the board (the order of
+the pins differs between boards):
+
+| CC1101 | Pi pin | |
+| --- | --- | --- |
+| VCC | 17 | 3.3 V. **Never 5 V**: that destroys it |
+| GND | 20 | ground |
+| MOSI / SI | 19 | GPIO10 |
+| MISO / SO (GDO1) | 21 | GPIO9 |
+| SCK | 23 | GPIO11 |
+| CSN | 24 | GPIO8 |
+
+GDO0 and GDO2 are not used. Take the old antenna off GPIO4 (pin 7), and attach
+the module's own before transmitting.
+
+The rest is done from the app: **Settings → Radio → Set up a CC1101 module**
+shows this wiring, turns SPI on, looks for the module, and tries each fan at the
+power you choose. Start low and raise it only if a fan does not respond. Codes
+and fans stay as they are, and the same page goes back to the Pi's own pin.
+
+A controller installed before this existed needs the installer run once more, so
+that the app is allowed to turn SPI on:
+
+```sh
+sudo bash /opt/fancontroller/current/deploy/install.sh
+```
+
 ## Updates
 
 Updates come from this repository's GitHub Releases.
@@ -263,6 +300,7 @@ files here, which are 1 MS/s; set `CAPTURE_FILE_RATE` for another rate). Every
 ```sh
 cd server
 npm test            # unit tests
+python3 test/cc1101_test.py   # the CC1101 sender, against a pretend chip
 npm run test:e2e    # the API, MQTT against a real broker, and the updater
 ```
 

@@ -131,7 +131,14 @@ export interface Settings {
     baseTopic: string;
     discoveryPrefix: string;
   };
-  rf: { sendookPath: string; useSudo: boolean; dryRun: boolean };
+  rf: {
+    /** The Pi's own pin through rpitx, or a CC1101 radio module. */
+    transmitter: 'rpitx' | 'cc1101';
+    cc1101PowerDbm: number;
+    sendookPath: string;
+    useSudo: boolean;
+    dryRun: boolean;
+  };
   update: { autoUpdate: boolean };
   receiver: {
     /** How much the receiver amplifies while it listens for remotes. */
@@ -171,3 +178,29 @@ export interface UpdateStatus {
   error: string | null;
   rolledBackFrom: string | null;
 }
+
+/** What a CC1101 can be set to, weakest first. */
+export const MODULE_POWERS = [
+  { dbm: -30, label: 'Lowest (-30 dBm)' },
+  { dbm: -20, label: 'Very low (-20 dBm)' },
+  { dbm: -15, label: 'Low (-15 dBm)' },
+  { dbm: -10, label: 'Medium (-10 dBm)' },
+  { dbm: 0, label: 'High (0 dBm)' },
+  { dbm: 5, label: 'Higher (5 dBm)' },
+  { dbm: 7, label: 'Very high (7 dBm)' },
+  { dbm: 10, label: 'Highest (10 dBm)' },
+];
+
+/** Where a CC1101 can transmit, in MHz. */
+const MODULE_BANDS = [
+  [300, 348],
+  [387, 464],
+  [779, 928],
+];
+
+export function moduleCovers(frequencyHz: number): boolean {
+  return MODULE_BANDS.some(([from, to]) => frequencyHz >= from * 1e6 && frequencyHz <= to * 1e6);
+}
+
+/** How far the Pi is set up for a module (server/src/rf/module-setup.service.ts). */
+export type ModuleState = 'unsupported' | 'needs-installer' | 'off' | 'ready';

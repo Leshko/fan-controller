@@ -3,6 +3,17 @@ import { z } from 'zod';
 export const LISTEN_GAINS = ['normal', 'high', 'max'] as const;
 export type ListenGain = (typeof LISTEN_GAINS)[number];
 
+/**
+ * What puts a code on the air: rpitx's sendook, which makes the signal on a
+ * bare GPIO pin, or a CC1101 radio module on the Pi's SPI pins.
+ */
+export const TRANSMITTERS = ['rpitx', 'cc1101'] as const;
+export type TransmitterKind = (typeof TRANSMITTERS)[number];
+
+/** The output powers a CC1101 is specified for, in dBm. */
+export const CC1101_POWERS = [-30, -20, -15, -10, 0, 5, 7, 10] as const;
+export type Cc1101Power = (typeof CC1101_POWERS)[number];
+
 export interface Settings {
   mqtt: {
     enabled: boolean;
@@ -16,6 +27,9 @@ export interface Settings {
     discoveryPrefix: string;
   };
   rf: {
+    transmitter: TransmitterKind;
+    /** How strongly the CC1101 transmits. Every 6 dB less about halves the reach. */
+    cc1101PowerDbm: Cc1101Power;
     /** Path of rpitx's sendook binary. */
     sendookPath: string;
     /** Run sendook through `sudo -n` (rpitx needs root to drive the GPIO clock). */
@@ -92,6 +106,8 @@ export const updateSettingsSchema = z
       .partial(),
     rf: z
       .object({
+        transmitter: z.enum(TRANSMITTERS),
+        cc1101PowerDbm: z.literal(CC1101_POWERS),
         sendookPath: z.string().trim().min(1).max(500),
         useSudo: z.boolean(),
         dryRun: z.boolean(),

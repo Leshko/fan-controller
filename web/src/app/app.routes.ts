@@ -30,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/fan-editor').then((m) => m.FanEditor),
       },
       {
+        path: 'settings/module',
+        title: 'Set up a module',
+        loadComponent: () => import('./pages/module-setup').then((m) => m.ModuleSetupPage),
+      },
+      {
         path: 'settings',
         title: 'Settings',
         loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),

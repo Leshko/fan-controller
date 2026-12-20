@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SettingsService } from '../settings/settings.service.js';
 import { RadioActivity } from './radio-activity.js';
@@ -5,22 +6,24 @@ import { TransmitterService } from './transmitter.service.js';
 
 const rf = { frequencyHz: 303_941_000, bit0Us: 333, bit1Us: 333, repeat: 4, pauseUs: 10_000 };
 
-function setUp(dryRun: boolean) {
+function setUp(dryRun: boolean, rfSettings: object = {}) {
   let clock = 1000;
   const activity = new RadioActivity();
   activity.now = () => clock;
   const settings = {
-    get: () => ({ rf: { sendookPath: '/opt/rpitx/sendook', useSudo: false, dryRun } }),
+    get: () => ({ rf: { sendookPath: '/opt/rpitx/sendook', useSudo: false, dryRun, ...rfSettings } }),
   } as unknown as SettingsService;
   const transmitter = new TransmitterService(settings, activity);
   const runs: string[][] = [];
-  transmitter.runner = (_file, args) => {
+  const files: string[] = [];
+  transmitter.runner = (file, args) => {
+    files.push(file);
     runs.push(args);
     // sendook takes a while: the clock moves on while it keys the radio.
     clock += 400;
     return Promise.resolve({ stdout: '', stderr: '' });
   };
-  return { transmitter, activity, runs, advance: (ms: number) => (clock += ms) };
+  return { transmitter, activity, runs, files, advance: (ms: number) => (clock += ms) };
 }
 
 describe('TransmitterService', () => {
@@ -63,5 +66,53 @@ describe('TransmitterService', () => {
 
     expect(runs).toEqual([]);
     expect(activity.overlaps(0, 100_000)).toBe(false);
+  });
+
+  it('sends through rpitx as root when that is chosen', async () => {
+    const { transmitter, files, runs } = setUp(false, { transmitter: 'rpitx', useSudo: true });
+
+    await transmitter.send(rf, '1011');
+
+    expect(files).toEqual(['sudo']);
+    expect(runs[0].slice(0, 2)).toEqual(['-n', '/opt/rpitx/sendook']);
+  });
+
+  it('sends through the CC1101 at the chosen power, never as root or through rpitx', async () => {
+    const { transmitter, activity, files, runs } = setUp(false, {
+      transmitter: 'cc1101',
+      cc1101PowerDbm: -20,
+      useSudo: true,
+    });
+
+    expect(await transmitter.send(rf, '1011')).toEqual({ sent: true });
+
+    expect(files).toEqual(['python3']);
+    expect(existsSync(runs[0][0])).toBe(true);
+    expect(runs[0].slice(1)).toEqual([
+      '--power=-20', '-f', '303941000', '-0', '333', '-1', '333', '-r', '4', '-p', '10000', '1011',
+    ]);
+    expect(activity.overlaps(0, 100_000)).toBe(true);
+  });
+
+  it('keeps the CC1101 quiet in a dry run too', async () => {
+    const { transmitter, runs } = setUp(true, { transmitter: 'cc1101', cc1101PowerDbm: -15 });
+
+    expect(await transmitter.send(rf, '1011')).toEqual({ sent: false });
+    expect(runs).toEqual([]);
+  });
+
+  it('checks for the module without being on the air, and passes on what is wrong', async () => {
+    const { transmitter, activity, runs } = setUp(false);
+
+    await transmitter.checkModule();
+    expect(runs[0][1]).toBe('--check');
+    expect(activity.overlaps(0, 100_000)).toBe(false);
+
+    transmitter.runner = () =>
+      Promise.reject(Object.assign(new Error('failed'), { stderr: 'no CC1101 module answered\n' }));
+    await expect(transmitter.checkModule()).rejects.toThrow('no CC1101 module answered');
+    // The queue goes on after a failure.
+    transmitter.runner = () => Promise.resolve({ stdout: 'CC1101 found\n', stderr: '' });
+    expect(await transmitter.checkModule()).toEqual({ message: 'CC1101 found' });
   });
 });

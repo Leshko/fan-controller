@@ -9,6 +9,7 @@ import type {
   FanInput,
   FanState,
   FrequencyResult,
+  ModuleState,
   MqttStatus,
   RecordResult,
   RfConfig,
@@ -51,6 +52,27 @@ export class Api {
   testTransmit(rf: RfConfig, code: string): Promise<{ sent: boolean }> {
     return firstValueFrom(
       this.http.post<{ sent: boolean }>('/api/rf/test', { rf, code }),
+    );
+  }
+
+  moduleStatus(): Promise<{ state: ModuleState }> {
+    return firstValueFrom(this.http.get<{ state: ModuleState }>('/api/rf/module'));
+  }
+
+  /** Turns SPI on. The controller may restart itself right after. */
+  enableModule(): Promise<{ state: ModuleState; restarting: boolean }> {
+    return firstValueFrom(
+      this.http.post<{ state: ModuleState; restarting: boolean }>(
+        '/api/rf/module/enable',
+        {},
+      ),
+    );
+  }
+
+  /** Whether a CC1101 module answers; nothing is transmitted. */
+  checkModule(): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>('/api/rf/module/check', {}),
     );
   }
 

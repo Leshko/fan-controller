@@ -1,0 +1,260 @@
+<a class="back" routerLink="/settings">‹ Settings</a>
+<h1>Set up a CC1101 module</h1>
+
+@if (loadError(); as error) {
+  <p class="notice error" role="alert">{{ error }}</p>
+} @else if (state() === null || !rf()) {
+  <p class="muted">Loading…</p>
+} @else {
+  @let current = rf()!;
+  <div class="sections">
+    <section class="panel">
+      <h2><span class="step">1</span> Connect the module</h2>
+      <p>
+        Unplug the Pi first. Take the old antenna off pin 7, then join each
+        module pin to the Pi pin below. Go by the labels printed on the module:
+        the order of its pins differs between boards.
+      </p>
+      <div class="wiring">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Module</th>
+              <th scope="col">Pi pin</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (wire of wires; track wire.pin) {
+              <tr>
+                <th scope="row">
+                  {{ wire.module }}
+                  @if (wire.also) {
+                    <small>{{ wire.also }}</small>
+                  }
+                </th>
+                <td>
+                  <strong>{{ wire.pin }}</strong> <small>{{ wire.what }}</small>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <figure>
+          <div class="header" aria-hidden="true">
+            @for (row of header; track $index) {
+              @for (pin of row; track pin.number) {
+                <span class="label" [class.left]="$first">{{
+                  pin.danger ? '5 V' : pin.to
+                }}</span>
+                <span class="pin" [class.used]="pin.to" [class.danger]="pin.danger">{{
+                  pin.number
+                }}</span>
+              }
+            }
+          </div>
+          <figcaption>Pin 1 is at the corner of the Pi, beside the SD card end.</figcaption>
+        </figure>
+      </div>
+      <p class="notice error">
+        Never connect VCC to pin 2 or 4. Those carry 5 V and can destroy the module.
+      </p>
+      <p>
+        Leave GDO0 and GDO2 unconnected. Attach the module’s antenna, then plug
+        the Pi back in, wait a minute or so, and reload this page.
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2><span class="step" [class.done]="state() === 'ready'">2</span> Turn on SPI</h2>
+      <p>SPI is the connection the Pi uses to talk to the module.</p>
+      @switch (state()) {
+        @case ('ready') {
+          <p class="notice ok" role="status">SPI is on.</p>
+        }
+        @case ('unsupported') {
+          <p class="notice">This copy of the app is not running on a Raspberry Pi.</p>
+        }
+        @case ('needs-installer') {
+          <p class="notice">
+            This needs one command on the Pi, once. It lets this app turn SPI on,
+            and nothing more. Your fans and settings stay. Then reload this page.
+          </p>
+          <code class="command">sudo bash /opt/fancontroller/current/deploy/install.sh</code>
+        }
+        @default {
+          @if (restarting()) {
+            <p class="notice" role="status">
+              SPI is on. The controller is restarting; this takes up to a minute.
+            </p>
+          }
+          <div class="actions">
+            <button
+              type="button"
+              class="btn primary"
+              [disabled]="busy() !== null"
+              (click)="enableSpi()"
+            >
+              {{ busy() === 'spi' ? 'Turning on…' : 'Turn on SPI' }}
+            </button>
+          </div>
+        }
+      }
+      @if (spiError(); as error) {
+        <p class="notice error" role="alert">{{ error }}</p>
+      }
+    </section>
+
+    <section class="panel">
+      <h2><span class="step" [class.done]="check()?.ok">3</span> Find the module</h2>
+      <p>Checks the wiring. Nothing is transmitted.</p>
+      @if (check(); as result) {
+        <p
+          class="notice"
+          [class.ok]="result.ok"
+          [class.error]="!result.ok"
+          role="status"
+        >
+          {{ result.text }}
+        </p>
+      }
+      <div class="actions">
+        <button
+          type="button"
+          class="btn"
+          [class.primary]="!check()?.ok"
+          [disabled]="busy() !== null || state() !== 'ready'"
+          (click)="checkModule()"
+        >
+          {{ busy() === 'check' ? 'Looking…' : check() ? 'Check again' : 'Find the module' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2><span class="step" [class.done]="inUse() && allRespond()">4</span> Use it and try your fans</h2>
+      @if (!inUse()) {
+        <p>
+          From then on every fan is controlled through the module instead of the
+          Pi’s own pin. You can switch back here at any time.
+        </p>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn primary"
+            [disabled]="busy() !== null || !check()?.ok"
+            (click)="save({ transmitter: 'cc1101' })"
+          >
+            Use the module
+          </button>
+        </div>
+      } @else {
+        @if (current.dryRun) {
+          <div class="notice error">
+            Dry run is on, so nothing is transmitted.
+            <button
+              type="button"
+              class="btn small"
+              [disabled]="busy() !== null"
+              (click)="save({ dryRun: false })"
+            >
+              Turn dry run off
+            </button>
+          </div>
+        }
+        <label class="field">
+          <span>Transmit power</span>
+          <select
+            name="power"
+            [disabled]="busy() !== null"
+            [ngModel]="current.cc1101PowerDbm"
+            (ngModelChange)="save({ cc1101PowerDbm: $event })"
+          >
+            @for (power of powers; track power.dbm) {
+              <option [ngValue]="power.dbm">{{ power.label }}</option>
+            }
+          </select>
+          <small>
+            Use the lowest one every fan responds to: the less power, the less is
+            heard outside the house. Changing it starts the tries below again.
+          </small>
+        </label>
+
+        <ul class="fans">
+          @for (item of fans(); track item.fan.id) {
+            <li>
+              <div>
+                <strong>{{ item.fan.name }}</strong>
+                <small>{{ item.mhz }} MHz</small>
+              </div>
+              @if (!item.covered) {
+                <p class="small">The module cannot transmit on this frequency.</p>
+              } @else if (asking()?.id === item.fan.id) {
+                <p class="small">Did it respond?</p>
+                <div class="actions">
+                  <button
+                    type="button"
+                    class="btn"
+                    [disabled]="busy() !== null"
+                    (click)="answer(true)"
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    [disabled]="busy() !== null"
+                    (click)="answer(false)"
+                  >
+                    No
+                  </button>
+                </div>
+              } @else {
+                @switch (results()[item.fan.id]) {
+                  @case (true) {
+                    <p class="small good">Responds</p>
+                  }
+                  @case (false) {
+                    <p class="small bad">
+                      No response.
+                      {{
+                        strongest()
+                          ? 'Move the Pi or its antenna closer to this fan.'
+                          : 'Choose the next power up and try again.'
+                      }}
+                    </p>
+                  }
+                }
+                <button
+                  type="button"
+                  class="btn"
+                  [disabled]="busy() !== null || current.dryRun"
+                  (click)="tryFan(item.fan)"
+                >
+                  {{ item.button }}
+                </button>
+              }
+            </li>
+          } @empty {
+            <li><p class="small">Add a fan first, then try it here.</p></li>
+          }
+        </ul>
+
+        @if (allRespond()) {
+          <p class="notice ok" role="status">
+            All set. Every fan responds through the module.
+          </p>
+        }
+        <div class="actions">
+          <button
+            type="button"
+            class="btn quiet"
+            [disabled]="busy() !== null"
+            (click)="save({ transmitter: 'rpitx' })"
+          >
+            Go back to the Pi’s own pin
+          </button>
+        </div>
+      }
+    </section>
+  </div>
+}
