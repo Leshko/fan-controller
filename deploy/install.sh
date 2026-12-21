@@ -17,6 +17,8 @@
 #   4. registers a systemd service that starts on boot and restarts on failure
 #   5. installs the tools for a USB radio receiver (RTL-SDR or HackRF), so
 #      codes can be recorded from a remote in the web UI
+#   6. lets the app shut down or reboot the Pi from the web UI (System tab),
+#      through a script that does only that
 #
 # Running it again is safe: it upgrades in place and keeps data and settings.
 #
@@ -34,6 +36,7 @@ UNIT="/etc/systemd/system/$SERVICE.service"
 ENV_FILE="/etc/default/$SERVICE"
 SUDOERS="/etc/sudoers.d/$SERVICE"
 SPI_HELPER="/usr/local/sbin/$SERVICE-enable-spi"
+POWER_HELPER="/usr/local/sbin/$SERVICE-power"
 TUNER_BLACKLIST="/etc/modprobe.d/$SERVICE-rtlsdr.conf"
 GITHUB_API="https://api.github.com"
 NODE_MAJOR=22
@@ -58,7 +61,7 @@ uninstall() {
   local purge="${1:-}"
   say "Stopping and removing the $SERVICE service"
   systemctl disable --now "$SERVICE" 2>/dev/null || true
-  rm -f "$UNIT" "$SUDOERS" "$ENV_FILE" "$TUNER_BLACKLIST" "$SPI_HELPER"
+  rm -f "$UNIT" "$SUDOERS" "$ENV_FILE" "$TUNER_BLACKLIST" "$SPI_HELPER" "$POWER_HELPER"
   systemctl daemon-reload
   if [ "$purge" = "--purge" ]; then
     case "$ROOT" in
@@ -260,6 +263,31 @@ EOF
   install -o root -g root -m 755 "$WORK/enable-spi" "$SPI_HELPER"
 }
 
+# ---- Shutting down and rebooting from the web UI -----------------------------
+
+# Same idea as the SPI script: root-owned, out of the service account's reach,
+# and it does nothing but power off or reboot.
+setup_power() {
+  cat >"$WORK/power" <<EOF
+#!/bin/sh
+# Written by the Fan Controller installer. Lets the web UI shut the Pi down
+# or reboot it. Takes exactly one argument: poweroff or reboot.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+case "\${1:-}" in
+  poweroff) exec systemctl poweroff ;;
+  reboot) exec systemctl reboot ;;
+  *) echo "usage: \$0 poweroff|reboot" >&2; exit 2 ;;
+esac
+EOF
+  install -o root -g root -m 755 "$WORK/power" "$POWER_HELPER"
+  # vcgencmd, which reports under-voltage on older firmware, needs this group.
+  if getent group video >/dev/null 2>&1; then
+    usermod -aG video "$RUN_USER"
+  fi
+}
+
 # ---- Main --------------------------------------------------------------------
 
 [ "$(id -u)" -eq 0 ] || die "Run this with sudo"
@@ -313,6 +341,7 @@ chmod 750 "$ROOT/data"
 
 setup_receiver
 setup_module
+setup_power
 
 # sendook, and permission to run exactly that as root.
 SENDOOK="$(find_sendook)"
@@ -329,6 +358,9 @@ if [ -x "$SPI_HELPER" ]; then
   # The empty quotes allow it without arguments only.
   printf '%s ALL=(root) NOPASSWD: %s ""\n' "$RUN_USER" "$SPI_HELPER" >>"$WORK/sudoers"
 fi
+# Exactly these two arguments, nothing else.
+printf '%s ALL=(root) NOPASSWD: %s poweroff\n' "$RUN_USER" "$POWER_HELPER" >>"$WORK/sudoers"
+printf '%s ALL=(root) NOPASSWD: %s reboot\n' "$RUN_USER" "$POWER_HELPER" >>"$WORK/sudoers"
 if command -v visudo >/dev/null 2>&1; then
   visudo -cf "$WORK/sudoers" >/dev/null || die "Could not write a valid sudo rule"
   install -m 440 "$WORK/sudoers" "$SUDOERS"
@@ -410,3 +442,4 @@ echo
 echo "    Logs:      sudo journalctl -u $SERVICE -f"
 echo "    Restart:   sudo systemctl restart $SERVICE"
 echo "    Updates:   in the web UI under Settings, Software update"
+echo "    Shut down: in the web UI under System"

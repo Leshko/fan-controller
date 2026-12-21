@@ -10,6 +10,6 @@ import { TransmitterService } from './transmitter.service.js';
   imports: [CoreModule, SettingsModule],
   controllers: [RfController],
   providers: [TransmitterService, RadioActivity, ModuleSetupService],
-  exports: [TransmitterService, RadioActivity],
+  exports: [TransmitterService, RadioActivity, ModuleSetupService],
 })
 export class RfModule {}

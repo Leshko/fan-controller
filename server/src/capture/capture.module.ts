@@ -11,5 +11,6 @@ import { RemoteListenerService } from './remote-listener.service.js';
   imports: [CoreModule, FansModule, RfModule, SettingsModule],
   controllers: [CaptureController],
   providers: [CaptureService, RemoteListenerService],
+  exports: [CaptureService],
 })
 export class CaptureModule {}

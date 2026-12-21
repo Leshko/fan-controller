@@ -10,11 +10,13 @@ import type {
   FanState,
   FrequencyResult,
   ModuleState,
+  PowerAction,
   MqttStatus,
   RecordResult,
   RfConfig,
   Settings,
   SettingsPatch,
+  SystemStats,
   UpdateStatus,
 } from './models';
 
@@ -39,9 +41,7 @@ export class Api {
   }
 
   command(id: string, command: FanCommand): Promise<CommandResult> {
-    return firstValueFrom(
-      this.http.post<CommandResult>(`/api/fans/${id}/command`, command),
-    );
+    return firstValueFrom(this.http.post<CommandResult>(`/api/fans/${id}/command`, command));
   }
 
   /** Corrects the tracked state; nothing is transmitted. */
@@ -50,9 +50,7 @@ export class Api {
   }
 
   testTransmit(rf: RfConfig, code: string): Promise<{ sent: boolean }> {
-    return firstValueFrom(
-      this.http.post<{ sent: boolean }>('/api/rf/test', { rf, code }),
-    );
+    return firstValueFrom(this.http.post<{ sent: boolean }>('/api/rf/test', { rf, code }));
   }
 
   moduleStatus(): Promise<{ state: ModuleState }> {
@@ -62,18 +60,13 @@ export class Api {
   /** Turns SPI on. The controller may restart itself right after. */
   enableModule(): Promise<{ state: ModuleState; restarting: boolean }> {
     return firstValueFrom(
-      this.http.post<{ state: ModuleState; restarting: boolean }>(
-        '/api/rf/module/enable',
-        {},
-      ),
+      this.http.post<{ state: ModuleState; restarting: boolean }>('/api/rf/module/enable', {}),
     );
   }
 
   /** Whether a CC1101 module answers; nothing is transmitted. */
   checkModule(): Promise<{ message: string }> {
-    return firstValueFrom(
-      this.http.post<{ message: string }>('/api/rf/module/check', {}),
-    );
+    return firstValueFrom(this.http.post<{ message: string }>('/api/rf/module/check', {}));
   }
 
   captureStatus(): Promise<CaptureStatus> {
@@ -82,16 +75,12 @@ export class Api {
 
   /** Listens for a few seconds near `frequencyHz` and reads the code that was sent. */
   record(frequencyHz: number): Promise<RecordResult> {
-    return firstValueFrom(
-      this.http.post<RecordResult>('/api/capture/record', { frequencyHz }),
-    );
+    return firstValueFrom(this.http.post<RecordResult>('/api/capture/record', { frequencyHz }));
   }
 
   /** Tries the common bands in turn while a remote button is held down. */
   findFrequency(): Promise<FrequencyResult> {
-    return firstValueFrom(
-      this.http.post<FrequencyResult>('/api/capture/find-frequency', {}),
-    );
+    return firstValueFrom(this.http.post<FrequencyResult>('/api/capture/find-frequency', {}));
   }
 
   getSettings(): Promise<Settings> {
@@ -116,6 +105,17 @@ export class Api {
 
   installUpdate(): Promise<UpdateStatus> {
     return firstValueFrom(this.http.post<UpdateStatus>('/api/update/install', {}));
+  }
+
+  systemStats(): Promise<SystemStats> {
+    return firstValueFrom(this.http.get<SystemStats>('/api/system'));
+  }
+
+  /** Shuts the Pi down or reboots it a moment after answering. */
+  power(action: PowerAction): Promise<{ action: PowerAction }> {
+    return firstValueFrom(
+      this.http.post<{ action: PowerAction }>(`/api/system/${action}`, { confirm: true }),
+    );
   }
 }
 

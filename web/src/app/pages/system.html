@@ -1,0 +1,198 @@
+<h1>System</h1>
+
+<div class="sections">
+  <!-- Power -->
+  <section class="panel power" aria-labelledby="power-title">
+    <h2 id="power-title">Power</h2>
+    @switch (step()) {
+      @case ('down') {
+        <p class="state" role="status"><span class="pip"></span> Shutting down…</p>
+        <p>
+          Wait about 20 seconds until the green light on the Pi stops blinking. It stays off until
+          it is unplugged and plugged back in.
+        </p>
+      }
+      @case ('rebooting') {
+        <p class="state" role="status">
+          <span class="pip warn"></span> Rebooting… this page waits for the Pi to come back.
+        </p>
+      }
+      @case ('confirm') {
+        <p class="confirm-text" role="alert">
+          @if (action() === 'shutdown') {
+            Shut down the Pi? Fans can't be controlled until it is unplugged and plugged back in.
+          } @else {
+            Reboot the Pi? Fans can't be controlled for about a minute.
+          }
+        </p>
+        <div class="actions">
+          <button type="button" class="btn danger solid" (click)="confirm()">
+            {{ action() === 'shutdown' ? 'Shut down' : 'Reboot' }}
+          </button>
+          <button type="button" class="btn" (click)="cancel()">Cancel</button>
+        </div>
+      }
+      @default {
+        @if (step() === 'back') {
+          <p class="state" role="status"><span class="pip ok"></span> The Pi is back up.</p>
+        }
+        @if (stats()?.power; as power) {
+          @if (!power.available) {
+            <p class="notice">Can't do this from here: {{ power.reason }}.</p>
+          }
+          <div class="actions">
+            <button
+              type="button"
+              class="btn"
+              [disabled]="!power.available || step() === 'sending'"
+              (click)="ask('reboot')"
+            >
+              Reboot
+            </button>
+            <button
+              type="button"
+              class="btn danger"
+              [disabled]="!power.available || step() === 'sending'"
+              (click)="ask('shutdown')"
+            >
+              Shut down
+            </button>
+          </div>
+        } @else {
+          <p class="muted">Loading…</p>
+        }
+      }
+    }
+  </section>
+
+  @if (loadError(); as error) {
+    <p class="notice error" role="alert">{{ error }}</p>
+  }
+
+  @if (stats(); as s) {
+    <!-- Health -->
+    <section class="panel" aria-labelledby="health-title">
+      <h2 id="health-title">Health</h2>
+      <div class="tiles">
+        <div class="tile">
+          <span class="label">CPU temperature</span>
+          @if (temp(); as t) {
+            <span class="value" [class]="t.level">{{ t.text }}</span>
+          } @else {
+            <span class="value muted">—</span>
+          }
+        </div>
+        <div class="tile">
+          <span class="label">CPU</span>
+          <span class="value">{{ s.cpuPercent === null ? '—' : s.cpuPercent + ' %' }}</span>
+          <span class="hint">Load {{ s.load[0].toFixed(2) }} · {{ s.cores }} cores</span>
+        </div>
+        @if (memory(); as m) {
+          <div class="tile">
+            <span class="label">Memory</span>
+            <span class="value">{{ m.percent }} %</span>
+            <span class="bar" [class.warn]="m.percent >= 90"
+              ><span [style.width.%]="m.percent"></span
+            ></span>
+            <span class="hint">{{ m.text }} · this app {{ m.app }}</span>
+          </div>
+        }
+        @if (disk(); as d) {
+          <div class="tile">
+            <span class="label">Storage</span>
+            <span class="value">{{ d.percent }} %</span>
+            <span class="bar" [class.warn]="d.percent >= 90"
+              ><span [style.width.%]="d.percent"></span
+            ></span>
+            <span class="hint">{{ d.free }} free of {{ bytes(s.disk!.totalBytes) }}</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Power supply -->
+    @if (supply(); as p) {
+      <section class="panel" aria-labelledby="supply-title">
+        <h2 id="supply-title">Power supply</h2>
+        <p class="state"><span class="pip" [class]="p.level"></span> {{ p.title }}</p>
+        <p>{{ p.detail }}</p>
+      </section>
+    }
+
+    <!-- Radio -->
+    <section class="panel" aria-labelledby="radio-title">
+      <h2 id="radio-title">Radio</h2>
+      <dl>
+        <div>
+          <dt>Transmitter</dt>
+          <dd>
+            {{ s.radio.transmitter === 'cc1101' ? 'CC1101 module' : 'rpitx (GPIO pin)' }}
+            @if (s.radio.dryRun) {
+              <span class="muted">&nbsp;· dry run, nothing is sent</span>
+            }
+            @if (s.radio.sendookFound === false) {
+              <span class="bad-text">&nbsp;· sendook not found</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Module</dt>
+          <dd>
+            {{ moduleText[s.radio.module] }}
+            @if (s.radio.module !== 'ready' && s.radio.module !== 'unsupported') {
+              · <a routerLink="/settings/module">Set up</a>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Receiver</dt>
+          <dd>
+            <span class="pip inline" [class.ok]="s.radio.receiver.ready"></span>
+            {{ s.radio.receiver.message }}
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- This Pi -->
+    <section class="panel" aria-labelledby="pi-title">
+      <h2 id="pi-title">This Pi</h2>
+      <dl>
+        @if (s.model) {
+          <div>
+            <dt>Model</dt>
+            <dd>{{ s.model }}</dd>
+          </div>
+        }
+        <div>
+          <dt>Hostname</dt>
+          <dd class="wrap">{{ s.hostname }}</dd>
+        </div>
+        <div>
+          <dt>Address</dt>
+          <dd>{{ s.ip ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>System</dt>
+          <dd>{{ s.os }}</dd>
+        </div>
+        <div>
+          <dt>Up for</dt>
+          <dd>{{ duration(s.uptimeSeconds) }}</dd>
+        </div>
+        <div>
+          <dt>App up for</dt>
+          <dd>{{ duration(s.appUptimeSeconds) }}</dd>
+        </div>
+        <div>
+          <dt>App</dt>
+          <dd>{{ s.appVersion }}</dd>
+        </div>
+        <div>
+          <dt>Node.js</dt>
+          <dd>{{ s.nodeVersion }}</dd>
+        </div>
+      </dl>
+    </section>
+  }
+</div>

@@ -1,0 +1,169 @@
+h1 {
+  margin-bottom: 16px;
+}
+
+.sections {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 720px) {
+  .sections {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  /* Power and any error stretch across both columns. */
+  .power,
+  .sections > .notice {
+    grid-column: 1 / -1;
+  }
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text) !important;
+  font-weight: 550;
+}
+
+.pip {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.pip.ok {
+  background: var(--ok);
+}
+
+.pip.warn {
+  background: var(--light);
+}
+
+.pip.bad {
+  background: var(--danger);
+}
+
+.pip.inline {
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions .btn {
+  min-width: 120px;
+  min-height: 44px;
+}
+
+.btn.danger.solid {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn.danger.solid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 85%, var(--text));
+}
+
+.confirm-text {
+  margin: 0;
+  font-weight: 550;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.value {
+  font-size: 1.375rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.value.warn {
+  color: var(--light-ink);
+}
+
+.value.bad,
+.bad-text {
+  color: var(--danger);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.bar.warn > span {
+  background: var(--danger);
+}
+
+dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 8px;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+dd .muted {
+  font-weight: 400;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}

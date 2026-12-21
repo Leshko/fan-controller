@@ -35,6 +35,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/module-setup').then((m) => m.ModuleSetupPage),
       },
       {
+        path: 'system',
+        title: 'System',
+        loadComponent: () => import('./pages/system').then((m) => m.SystemPage),
+      },
+      {
         path: 'settings',
         title: 'Settings',
         loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),

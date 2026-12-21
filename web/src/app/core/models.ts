@@ -204,3 +204,49 @@ export function moduleCovers(frequencyHz: number): boolean {
 
 /** How far the Pi is set up for a module (server/src/rf/module-setup.service.ts). */
 export type ModuleState = 'unsupported' | 'needs-installer' | 'off' | 'ready';
+
+/** Decoded from the Pi firmware's get_throttled (server/src/system/system.service.ts). */
+export interface ThrottleState {
+  raw: number;
+  underVoltageNow: boolean;
+  freqCappedNow: boolean;
+  throttledNow: boolean;
+  softTempLimitNow: boolean;
+  underVoltageSinceBoot: boolean;
+  freqCappedSinceBoot: boolean;
+  throttledSinceBoot: boolean;
+  softTempLimitSinceBoot: boolean;
+}
+
+export interface PowerStatus {
+  available: boolean;
+  reason: string | null;
+}
+
+export type PowerAction = 'shutdown' | 'reboot';
+
+export interface SystemStats {
+  cpuTempC: number | null;
+  cpuPercent: number | null;
+  load: [number, number, number];
+  cores: number;
+  memory: { totalBytes: number; availableBytes: number; appBytes: number };
+  disk: { totalBytes: number; freeBytes: number } | null;
+  throttle: ThrottleState | null;
+  uptimeSeconds: number;
+  appUptimeSeconds: number;
+  hostname: string;
+  ip: string | null;
+  model: string | null;
+  os: string;
+  appVersion: string;
+  nodeVersion: string;
+  radio: {
+    transmitter: 'rpitx' | 'cc1101';
+    dryRun: boolean;
+    sendookFound: boolean | null;
+    module: ModuleState;
+    receiver: { ready: boolean; message: string };
+  };
+  power: PowerStatus;
+}

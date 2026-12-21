@@ -26,6 +26,7 @@ import { Store } from '../core/store';
               <span class="sr">(update available)</span>
             }
           </a>
+          <a routerLink="/system" routerLinkActive="active" ariaCurrentWhenActive="page">System</a>
         </nav>
       </div>
     </header>

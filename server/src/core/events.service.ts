@@ -9,8 +9,10 @@ export interface AppEvent {
    * mqtt         the broker connection changed (data: MqttStatus)
    * update       the updater moved to another step (data: UpdateStatus)
    * capture      a USB receiver was plugged in or pulled out (data: CaptureStatus)
+   * system       the Pi is about to shut down or reboot, or that failed
+   *              (data: { power: 'shutdown' | 'reboot' | null; error?: string })
    */
-  type: 'fan' | 'fanRemoved' | 'mqtt' | 'update' | 'capture';
+  type: 'fan' | 'fanRemoved' | 'mqtt' | 'update' | 'capture' | 'system';
   data: unknown;
 }
 
