@@ -303,6 +303,38 @@ live outside the release and are untouched. If the new version does not stay up,
 the launcher goes back to the previous one after three attempts and Settings
 says so.
 
+## Opening it away from home through Home Assistant
+
+The controller has no login of its own, so don't forward a port to it. Put it
+behind Home Assistant instead: it then shows in HA's sidebar, needs your HA
+login, and works wherever HA does (Nabu Casa, your own HTTPS address, the
+app).
+
+1. In HACS, add `https://github.com/lovelylain/hass_ingress` as a custom
+   repository (type *Integration*), download **Ingress**, and restart Home
+   Assistant.
+2. Add this to `configuration.yaml`, using the Pi's address:
+
+   ```yaml
+   ingress:
+     fans:
+       title: Fans
+       icon: mdi:ceiling-fan
+       url: http://192.168.86.196
+       require_admin: true
+   ```
+
+3. Restart Home Assistant again (later edits only need **Developer Tools →
+   YAML → Ingress** reload).
+
+**Fans** then appears in the sidebar, at `/api/ingress/fans/`. The controller
+reads the `X-Ingress-Path` header the proxy sends and serves the page under
+that path, so nothing needs setting on the Pi. *Copy link* opened this way
+gives a Home Assistant link, which asks for an HA login.
+
+Leave out `require_admin` to let non-admin HA users in too. Don't set
+`static_token`: it makes a link that skips the HA login.
+
 ## MQTT topics
 
 Home Assistant uses these through discovery; they are listed for automations and

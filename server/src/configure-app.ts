@@ -1,6 +1,7 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
+import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { AppPaths } from './core/app-paths.js';
 
@@ -10,6 +11,11 @@ import { AppPaths } from './core/app-paths.js';
  *
  *   /api/...   the REST API and the event stream
  *   the rest   the Angular app, whose router owns every other path
+ *
+ * Behind a Home Assistant ingress proxy the app lives under a sub-path such as
+ * /api/ingress/fans/, which the proxy names in the X-Ingress-Path header. The
+ * page's <base href> is set from it, and the UI uses only relative URLs, so
+ * the same build works at the Pi's own address and through Home Assistant.
  */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');
@@ -51,7 +57,14 @@ export function configureApp(app: NestExpressApplication): void {
     if (isPageRequest(req)) {
       // Never cached, so browsers pick up a new UI right after an update.
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(join(clientDir, 'index.html'));
+      res.setHeader('Vary', 'X-Ingress-Path');
+      readFile(join(clientDir, 'index.html'), 'utf8').then(
+        (html) =>
+          res
+            .type('html')
+            .send(html.replace('<base href="/">', `<base href="${baseHref(req)}">`)),
+        next,
+      );
     } else {
       next();
     }
@@ -65,4 +78,17 @@ function isPageRequest(req: Request): boolean {
     !req.path.startsWith('/api/') &&
     extname(req.path) === ''
   );
+}
+
+/**
+ * The path the browser sees as the app's root: "/" when opened directly, or
+ * the ingress path plus "/" when proxied. Anything that is not a plain path is
+ * ignored, so the header cannot inject markup into the page.
+ */
+export function baseHref(req: Request): string {
+  const ingress = req.get('X-Ingress-Path');
+  if (ingress && /^(\/[A-Za-z0-9._~-]+)+\/?$/.test(ingress)) {
+    return ingress.endsWith('/') ? ingress : `${ingress}/`;
+  }
+  return '/';
 }

@@ -24,7 +24,7 @@ export class Store {
   private loadedVersion: string | null = null;
 
   constructor() {
-    const events = new EventSource('/api/events');
+    const events = new EventSource('api/events');
     // "ready" arrives on every (re)connection: reload everything, since
     // changes made while disconnected were missed.
     events.addEventListener('ready', () => {

@@ -74,7 +74,7 @@ export interface CodeNote {
       <div class="status" [class.warn]="n.warn" role="status">
         {{ n.text }}
         @if (n.warn && n.recording) {
-          <a [href]="'/api/capture/recordings/' + n.recording" download>Download the recording</a>
+          <a [href]="'api/capture/recordings/' + n.recording" download>Download the recording</a>
         }
       </div>
     }

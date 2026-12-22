@@ -1,6 +1,10 @@
-/** The address that opens one fan's controls on any device on the network. */
+/**
+ * The address that opens one fan's controls. It follows the page's base, so
+ * opened through Home Assistant it is a Home Assistant link (which needs an
+ * HA login), and opened on the Pi it is a link on the local network.
+ */
 export function fanUrl(id: string): string {
-  return `${location.origin}/fan/${id}`;
+  return new URL(`fan/${encodeURIComponent(id)}`, document.baseURI).href;
 }
 
 /**
