@@ -194,13 +194,16 @@ describe('following the real remote', () => {
 
     expect((await fan()).state).toEqual({ light: false, speed: 0, lastSpeed: 3 });
     expect(t.transmitter.sent).toEqual([]);
-    expect((await listening()).lastHeard).toEqual({
-      fanId: 'ceiling-fan',
-      what: 'Light',
-      at: new Date(clock).toISOString(),
-      // The recordings were made right beside the receiver.
-      strengthDb: expect.closeTo(63.4, 0),
-    });
+    // Recorded just after the state changes, so it can lag a moment behind.
+    await eventually(async () =>
+      expect((await listening()).lastHeard).toEqual({
+        fanId: 'ceiling-fan',
+        what: 'Light',
+        at: new Date(clock).toISOString(),
+        // The recordings were made right beside the receiver.
+        strengthDb: expect.closeTo(63.4, 0),
+      }),
+    );
   });
 
   it('counts a button that is held down as one press', async () => {
