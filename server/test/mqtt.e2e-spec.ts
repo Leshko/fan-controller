@@ -145,7 +145,8 @@ describe('Home Assistant over MQTT', () => {
     const config = json('homeassistant/fan/fancontroller_porch/config');
     // One speed: plain on/off, no percentage slider. No light: no light entity.
     expect(config.percentage_command_topic).toBeUndefined();
-    expect(seen.get('homeassistant/light/fancontroller_porch/config')).toBe('');
+    // Published after the fan's config, so it can arrive a moment later.
+    await expectTopic('homeassistant/light/fancontroller_porch/config', '');
 
     await api.delete('/api/fans/porch').expect(204);
     // An empty retained config is how an entity is deleted from Home Assistant.
