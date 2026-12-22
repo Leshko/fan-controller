@@ -94,6 +94,29 @@ describe('TransmitterService', () => {
     expect(activity.overlaps(0, 100_000)).toBe(true);
   });
 
+  it("uses the fan's own transmitter over the one in Settings", async () => {
+    const { transmitter, files, runs } = setUp(false, {
+      transmitter: 'cc1101',
+      cc1101PowerDbm: 5,
+      useSudo: true,
+    });
+
+    await transmitter.send({ ...rf, transmitter: 'rpitx' }, '1011');
+    await transmitter.send({ ...rf, frequencyHz: 433_920_000 }, '1011');
+
+    expect(files).toEqual(['sudo', 'python3']);
+    expect(runs[0].slice(0, 4)).toEqual(['-n', '/opt/rpitx/sendook', '-f', '303941000']);
+    expect(runs[1].slice(1, 4)).toEqual(['--power=5', '-f', '433920000']);
+  });
+
+  it('can send one fan through the CC1101 when Settings says rpitx', async () => {
+    const { transmitter, files } = setUp(false, { transmitter: 'rpitx', cc1101PowerDbm: 0 });
+
+    await transmitter.send({ ...rf, transmitter: 'cc1101' }, '1011');
+
+    expect(files).toEqual(['python3']);
+  });
+
   it('keeps the CC1101 quiet in a dry run too', async () => {
     const { transmitter, runs } = setUp(true, { transmitter: 'cc1101', cc1101PowerDbm: -15 });
 

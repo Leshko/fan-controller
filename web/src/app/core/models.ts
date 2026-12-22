@@ -6,6 +6,8 @@ export interface RfConfig {
   bit1Us: number;
   repeat: number;
   pauseUs: number;
+  /** Absent: the transmitter chosen in Settings. */
+  transmitter?: 'rpitx' | 'cc1101';
 }
 
 export type LightConfig =

@@ -39,6 +39,8 @@ interface Draft {
   bit1Us: number | null;
   repeat: number | null;
   pauseUs: number | null;
+  /** '' for the one chosen in Settings. */
+  transmitter: '' | 'rpitx' | 'cc1101';
   lightMode: LightConfig['mode'];
   toggleCode: string;
   onCode: string;
@@ -73,6 +75,7 @@ function blankDraft(): Draft {
     bit1Us: 333,
     repeat: 4,
     pauseUs: 10000,
+    transmitter: '',
     lightMode: 'toggle',
     toggleCode: '',
     onCode: '',
@@ -97,6 +100,7 @@ function draftFrom(fan: FanInput): Draft {
     bit1Us: fan.rf.bit1Us,
     repeat: fan.rf.repeat,
     pauseUs: fan.rf.pauseUs,
+    transmitter: fan.rf.transmitter ?? '',
     lightMode: fan.light.mode,
     toggleCode: fan.light.mode === 'toggle' ? fan.light.toggleCode : '',
     onCode: fan.light.mode === 'discrete' ? fan.light.onCode : '',
@@ -543,6 +547,7 @@ export class FanEditor {
       bit1Us: d.bit1Us,
       repeat: d.repeat,
       pauseUs: d.pauseUs,
+      ...(d.transmitter ? { transmitter: d.transmitter } : {}),
     };
   }
 

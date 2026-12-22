@@ -15,6 +15,13 @@
         module pin to the Pi pin below. If the module has names printed on it, go
         by those and ignore the numbers.
       </p>
+      <p class="notice">
+        <strong>Find pin 1 first.</strong> Turn the Pi so its USB ports point away
+        from you: pin 1 is at the near end of the header, the end farthest from the
+        USB ports, and its solder pad underneath is square. The pins used here,
+        17 to 24, are the 9th to 12th pairs, about the middle of the header.
+        Nothing goes on the pins next to the USB ports.
+      </p>
       <div class="wiring">
         <table>
           <thead>
@@ -42,6 +49,7 @@
           </tbody>
         </table>
         <figure>
+          <p class="end">SD card end, away from the USB ports</p>
           <div class="header" aria-hidden="true">
             @for (row of header; track $index) {
               @for (pin of row; track pin.number) {
@@ -54,7 +62,11 @@
               }
             }
           </div>
-          <figcaption>Pin 1 is at the corner of the Pi, beside the SD card end.</figcaption>
+          <p class="end">↓ pins 27 to 40 continue toward the USB ports</p>
+          <figcaption>
+            The odd pins are the row nearer the middle of the board, the even pins
+            the row along its edge.
+          </figcaption>
         </figure>
       </div>
       <p class="notice">
@@ -193,7 +205,9 @@
                 <strong>{{ item.fan.name }}</strong>
                 <small>{{ item.mhz }} MHz</small>
               </div>
-              @if (!item.covered) {
+              @if (item.onPin) {
+                <p class="small">This fan is set to send through the Pi's own pin.</p>
+              } @else if (!item.covered) {
                 <p class="small">The module cannot transmit on this frequency.</p>
               } @else if (asking()?.id === item.fan.id) {
                 <p class="small">Did it respond?</p>

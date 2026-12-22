@@ -93,6 +93,15 @@ figcaption {
   text-align: center;
 }
 
+/* Which end of the header is which, above and below the pins. */
+.end {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 /* Label, pin, pin, label: the right-hand pair is swapped by `order`. */
 .header {
   display: grid;

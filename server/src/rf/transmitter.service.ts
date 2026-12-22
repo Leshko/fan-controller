@@ -34,7 +34,10 @@ const run: Runner = (file, args) =>
 /** Drives a CC1101 module; copied beside the compiled code (see nest-cli.json). */
 const CC1101_SCRIPT = join(import.meta.dirname, 'cc1101.py');
 
-/** Transmits through rpitx's sendook or a CC1101 module, whichever Settings says. */
+/**
+ * Transmits through rpitx's sendook or a CC1101 module: whichever the fan
+ * chooses, or else whichever Settings says.
+ */
 @Injectable()
 export class TransmitterService {
   private readonly logger = new Logger(TransmitterService.name);
@@ -76,8 +79,9 @@ export class TransmitterService {
     if (!/^[01]+$/.test(code)) {
       throw new ServiceUnavailableException('Refusing to send a malformed code');
     }
-    const { transmitter, cc1101PowerDbm, sendookPath, useSudo, dryRun } =
-      this.settings.get().rf;
+    const settings = this.settings.get().rf;
+    const { cc1101PowerDbm, sendookPath, useSudo, dryRun } = settings;
+    const transmitter = rf.transmitter ?? settings.transmitter;
     const args = [
       '-f', String(rf.frequencyHz),
       '-0', String(rf.bit0Us),

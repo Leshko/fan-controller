@@ -20,6 +20,11 @@ export const rfConfigSchema = z.object({
   repeat: z.number().int().min(1).max(50),
   /** Gap between repeats in microseconds (sendook -p). */
   pauseUs: z.number().int().min(0).max(5_000_000),
+  /**
+   * What sends this fan's codes: rpitx on the Pi's own pin or the CC1101
+   * module. Absent: whichever Settings chooses for all fans.
+   */
+  transmitter: z.enum(['rpitx', 'cc1101']).optional(),
 });
 
 export type RfConfig = z.infer<typeof rfConfigSchema>;

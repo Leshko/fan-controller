@@ -115,12 +115,14 @@ export class ModuleSetupPage {
     (this.store.fans() ?? []).map((fan) => ({
       fan,
       covered: moduleCovers(fan.rf.frequencyHz),
+      // Set in its own settings to send through the Pi's pin, never the module
+      onPin: fan.rf.transmitter === 'rpitx',
       mhz: fan.rf.frequencyHz / 1e6,
       button: fan.light.mode === 'none' ? `Try ${fan.speeds[0].name}` : 'Try the light',
     })),
   );
   protected readonly allRespond = computed(() => {
-    const reachable = this.fans().filter((f) => f.covered);
+    const reachable = this.fans().filter((f) => f.covered && !f.onPin);
     return reachable.length > 0 && reachable.every((f) => this.results()[f.fan.id]);
   });
 

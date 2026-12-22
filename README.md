@@ -214,7 +214,10 @@ is fixed. A CC1101 board has a real transmitter with adjustable power. Get a
 779-928 MHz; away from the frequency the board is built for, reach is shorter.
 
 Wire it with the Pi unplugged, going by the labels on the board (the order of
-the pins differs between boards):
+the pins differs between boards). Pin 1 of the Pi's header is at the end farthest
+from the USB ports (its pad is square); pins 17 to 24 are the 9th to 12th pairs,
+about the middle of the header. Odd pins are the inner row, even pins the row
+along the board's edge.
 
 | CC1101 | Pi pin | |
 | --- | --- | --- |
@@ -232,6 +235,13 @@ The rest is done from the app: **Settings → Radio → Set up a CC1101 module**
 shows this wiring, turns SPI on, looks for the module, and tries each fan at the
 power you choose. Start low and raise it only if a fan does not respond. Codes
 and fans stay as they are, and the same page goes back to the Pi's own pin.
+
+Each fan can also pick its own transmitter, under **Send through** in its radio
+settings; otherwise it uses the one chosen here. A 433 MHz board sends weakly
+on other bands, so a fan at 304 MHz may do better through the Pi's own pin while
+the rest use the module. Wire a second antenna for that: the case's lid has a
+hole for a panel-mount SMA jack beside the module's, its center pin to pin 7
+(GPIO4) and its body to ground at pin 9.
 
 ### A case to print
 

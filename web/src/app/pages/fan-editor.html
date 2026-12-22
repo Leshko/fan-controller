@@ -137,7 +137,20 @@
           <span>Pause between repeats (µs)</span>
           <input type="number" name="pause" min="0" [(ngModel)]="draft.pauseUs" />
         </label>
+        <label class="field">
+          <span>Send through</span>
+          <select name="transmitter" [(ngModel)]="draft.transmitter">
+            <option value="">The one chosen in Settings</option>
+            <option value="cc1101">CC1101 module</option>
+            <option value="rpitx">The Pi's own pin (GPIO4, rpitx)</option>
+          </select>
+        </label>
       </div>
+      <p class="hint">
+        A CC1101 board reaches furthest near the frequency it is built for. A fan on
+        another band, such as 304 MHz with a 433 MHz board, may do better through
+        the Pi's own pin with an antenna on pin 7.
+      </p>
     </section>
 
     <section class="panel">

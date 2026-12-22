@@ -8,6 +8,12 @@
 // The module takes two 6 long through its own holes or, if M3 does not fit those,
 // two 8 long through the clamp. The Pi sits on pegs; its holes are too small.
 //
+// A second antenna connector can go through the back wall too, beside the
+// module's: a panel-mount SMA jack ("bulkhead"), held by its nut. Wired to the
+// Pi's GPIO4 (pin 7) and ground (pin 9), it carries the Pi's own transmitter, for
+// fans on a band the module's board is not built for. It can also serve a second
+// module. Set second_antenna to false for the case with one.
+//
 // The rack parts make the same case for 1U of a 10 inch rack: a faceplate on the
 // port side, held by four M3 screws 12 long, with the ports and antenna in front.
 //
@@ -15,7 +21,7 @@
 // the HDMI side (0) to the GPIO side (56), z up from the table.
 
 /* [What to show] */
-part = "assembly"; // [assembly, base, lid, clamp, fit_test, rack_assembly, rack_base, rack_lid, rack_panel, mock_pi, mock_card, mock_module, mock_wires, mock_screws, lid_in_place]
+part = "assembly"; // [assembly, base, lid, clamp, fit_test, rack_assembly, rack_base, rack_lid, rack_panel, mock_pi, mock_card, mock_module, mock_jack, mock_wires, mock_screws, lid_in_place]
 
 /* [Radio module: measure yours] */
 // Board size, without the antenna connector
@@ -34,6 +40,20 @@ sma_hole = 7.2;
 sma_above_board = 0.4;
 // Extra height of that hole, so the module can tilt in past its screw posts
 sma_slot = 2;
+
+/* [Second antenna connector] */
+second_antenna = true;
+// Middle of the second jack across the case; the module's is at module_y
+second_antenna_y = 44;
+// Height of its middle. Low enough that the hex inside clears the roof, high
+// enough that it clears the USB openings below.
+second_antenna_z = 33.5;
+// Hole for the jack's thread (6.35)
+second_antenna_hole = 6.6;
+// Across the flat, for a jack with a flat on its thread; 0 for a round hole
+second_antenna_flat = 0;
+// Hole in the rack faceplate, for the antenna's own nut to pass
+second_antenna_panel_hole = 11;
 
 /* [Room for the jumper wires] */
 header_base = 2.5;
@@ -203,6 +223,9 @@ module rack_panel() {
     // Ports
     box(x - 1, x + 20, 0, pi_y + 1, pi_top - 2.1, pi_top + 18.9);
     translate([x - 1, module_y, sma_z]) rotate([0, 90, 0]) cylinder(d = antenna_hole, h = 20);
+    if (second_antenna)
+      translate([x - 1, second_antenna_y, second_antenna_z]) rotate([0, 90, 0])
+        cylinder(d = second_antenna_panel_hole, h = 20);
     for (p = panel_screws) translate([x - 1, p[0], p[1]]) rotate([0, 90, 0]) cylinder(d = screw_through, h = 20);
     for (side = [-1, 1]) {
       // Rack screws: 6.35 from the edges of the unit
@@ -317,11 +340,22 @@ module lid() difference() {
   // Antenna connector
   hull() for (z = [0, sma_slot])
     translate([back_inside - 1, module_y, sma_z - z]) rotate([0, 90, 0]) cylinder(d = sma_hole, h = wall + 2);
+  if (second_antenna) second_antenna_hole();
   // Air
   for (x = [14:6:50]) hull() for (y = [10, 46])
     translate([x, y, roof_under - 1]) cylinder(d = 2.4, h = roof + 2);
   for (x = [12:6:54]) box(x - 1.2, x + 1.2, pi_y - 0.4, pi_y + 10, split + 4, roof_under - 5);
 }
+
+// The second jack's hole, through the back wall
+module second_antenna_hole()
+  translate([back_inside - 1, second_antenna_y, second_antenna_z]) rotate([0, 90, 0])
+    intersection() {
+      cylinder(d = second_antenna_hole, h = wall + 2);
+      if (second_antenna_flat > 0)
+        translate([-second_antenna_hole, -second_antenna_hole / 2, 0])
+          cube([second_antenna_flat - second_antenna_hole / 2 + second_antenna_hole, second_antenna_hole, wall + 2]);
+    }
 
 // Presses the module against its posts, whatever the size of its holes
 module clamp() difference() {
@@ -357,6 +391,15 @@ module mock_pi() {
   box(50, 57, 0, 12.5, t, t + 6); box(50.5, 56.5, -2.5, 0.1, t, t + 6);
   box(7.1, 57.9, 50, 55, t, t + 8.5);
 }
+
+// A panel-mount SMA jack: hex body inside, thread through the wall, nut outside
+module mock_jack() if (second_antenna)
+  translate([back_inside, second_antenna_y, second_antenna_z]) rotate([0, 90, 0]) {
+    translate([0, 0, -11]) cylinder(d = 4, h = 6);                      // solder cup
+    translate([0, 0, -5]) cylinder(d = 9.2, h = 5 - 0.01, $fn = 6);      // body hex
+    cylinder(d = 6.35, h = wall + 8);                                    // thread
+    translate([0, 0, wall + 0.01]) cylinder(d = 9.2, h = 2.5, $fn = 6); // nut
+  }
 
 module mock_card() box(-2.5, 12, 22, 34, pi_bottom - 1.5, pi_bottom);
 
@@ -410,6 +453,7 @@ if (part == "mock_rack_rails") mock_rack_rails();
 if (part == "mock_pi") mock_pi();
 if (part == "mock_card") mock_card();
 if (part == "mock_module") mock_module();
+if (part == "mock_jack") mock_jack();
 if (part == "mock_wires") mock_wires();
 if (part == "assembly" || part == "rack_assembly") {
   color("SteelBlue") base();
@@ -418,6 +462,7 @@ if (part == "assembly" || part == "rack_assembly") {
   color("Green") mock_pi();
   color("Black") mock_card();
   color("RoyalBlue") mock_module();
+  color("Gold") mock_jack();
   color("Orange") clamp_in_place();
   color("Silver") mock_screws();
   color("DimGray") mock_wires();
