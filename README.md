@@ -316,34 +316,31 @@ says so.
 ## Opening it away from home through Home Assistant
 
 The controller has no login of its own, so don't forward a port to it. Put it
-behind Home Assistant instead: it then shows in HA's sidebar, needs your HA
-login, and works wherever HA does (Nabu Casa, your own HTTPS address, the
-app).
+behind Home Assistant instead: it then shows in HA's sidebar as **Fans**, needs
+your HA login, and works wherever HA does (Nabu Casa, your own HTTPS address,
+the app).
 
-1. In HACS, add `https://github.com/lovelylain/hass_ingress` as a custom
-   repository (type *Integration*), download **Ingress**, and restart Home
-   Assistant.
-2. Add this to `configuration.yaml`, using the Pi's address:
+This needs Home Assistant OS (or Supervised), for its add-ons ("apps"). The
+add-on in `deploy/ha-addon/fan_proxy` is a small nginx proxy that forwards HA's
+ingress to the Pi and accepts connections only from HA itself.
 
-   ```yaml
-   ingress:
-     fans:
-       title: Fans
-       icon: mdi:ceiling-fan
-       url: http://192.168.86.196
-       require_admin: true
-   ```
+1. Copy the `fan_proxy` folder into the add-ons folder on the HA box. With the
+   *Terminal & SSH* app, that folder is `/local_apps` (`/addons` on older
+   versions). A Samba share or the *Studio Code Server* app also work.
+2. In **Settings → Apps → App store**, open the menu, choose **Check for
+   updates**, then install **Fan Controller Proxy** from *Local apps*. The first
+   install builds it on the HA box and can take ten minutes.
+3. On its **Configuration** tab, set `server` to the Pi's address if it is not
+   `http://192.168.86.196`. Start it, and turn on **Show in sidebar**.
 
-3. Restart Home Assistant again (later edits only need **Developer Tools →
-   YAML → Ingress** reload).
+Drag **Fans** where you want it in the sidebar (Edit sidebar, from the menu
+under your name).
 
-**Fans** then appears in the sidebar, at `/api/ingress/fans/`. The controller
-reads the `X-Ingress-Path` header the proxy sends and serves the page under
-that path, so nothing needs setting on the Pi. *Copy link* opened this way
-gives a Home Assistant link, which asks for an HA login.
-
-Leave out `require_admin` to let non-admin HA users in too. Don't set
-`static_token`: it makes a link that skips the HA login.
+The controller reads the `X-Ingress-Path` header HA sends and serves the page
+under that path, so nothing needs setting on the Pi. *Copy link* opened this
+way gives a Home Assistant link, which asks for an HA login. Any HA user can
+open the panel; set `panel_admin: true` in the add-on's `config.yaml` to limit
+it to admins.
 
 ## MQTT topics
 
