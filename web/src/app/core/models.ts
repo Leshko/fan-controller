@@ -94,6 +94,22 @@ export interface ListeningStatus {
   lastHeard: { fanId: string; what: string; at: string; strengthDb: number } | null;
 }
 
+/** Something the receiver heard while listening for remotes: one press. */
+export interface RemoteLogEntry {
+  at: string;
+  /** Later than `at` while a button was held. */
+  until: string;
+  code: string;
+  seen: number;
+  strengthDb: number;
+  symbolUs: number | null;
+  frequencyHz: number;
+  /** null for a code no fan knows. */
+  match: { fanId: string; fanName: string; what: string } | null;
+  /** The app's own transmission, heard back. */
+  own: boolean;
+}
+
 export interface CodeCandidate {
   code: string;
   /** How many times this exact code was heard in the recording. */

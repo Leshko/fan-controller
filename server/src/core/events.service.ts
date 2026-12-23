@@ -11,8 +11,10 @@ export interface AppEvent {
    * capture      a USB receiver was plugged in or pulled out (data: CaptureStatus)
    * system       the Pi is about to shut down or reboot, or that failed
    *              (data: { power: 'shutdown' | 'reboot' | null; error?: string })
+   * remoteLog    the receiver heard something while listening for remotes, or
+   *              heard more of a press still going on (data: RemoteLogEntry)
    */
-  type: 'fan' | 'fanRemoved' | 'mqtt' | 'update' | 'capture' | 'system';
+  type: 'fan' | 'fanRemoved' | 'mqtt' | 'update' | 'capture' | 'system' | 'remoteLog';
   data: unknown;
 }
 

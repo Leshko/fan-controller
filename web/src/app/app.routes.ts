@@ -35,6 +35,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/module-setup').then((m) => m.ModuleSetupPage),
       },
       {
+        path: 'remote-log',
+        title: 'Remote log',
+        loadComponent: () => import('./pages/remote-log').then((m) => m.RemoteLogPage),
+      },
+      {
         path: 'system',
         title: 'System',
         loadComponent: () => import('./pages/system').then((m) => m.SystemPage),

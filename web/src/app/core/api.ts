@@ -13,6 +13,7 @@ import type {
   PowerAction,
   MqttStatus,
   RecordResult,
+  RemoteLogEntry,
   RfConfig,
   Settings,
   SettingsPatch,
@@ -81,6 +82,16 @@ export class Api {
   /** Tries the common bands in turn while a remote button is held down. */
   findFrequency(): Promise<FrequencyResult> {
     return firstValueFrom(this.http.post<FrequencyResult>('api/capture/find-frequency', {}));
+  }
+
+  /** What the receiver heard while listening for remotes, newest first (48 hours at most). */
+  remoteLog(since?: number): Promise<RemoteLogEntry[]> {
+    const query = since === undefined ? '' : `?since=${Math.floor(since)}`;
+    return firstValueFrom(this.http.get<RemoteLogEntry[]>(`api/capture/log${query}`));
+  }
+
+  clearRemoteLog(): Promise<void> {
+    return firstValueFrom(this.http.delete<void>('api/capture/log'));
   }
 
   getSettings(): Promise<Settings> {

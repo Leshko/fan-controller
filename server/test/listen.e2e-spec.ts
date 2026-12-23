@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -7,6 +13,7 @@ import {
   RemoteListenerService,
   type SampleStream,
 } from '../src/capture/remote-listener.service.js';
+import { RemoteLogService } from '../src/capture/remote-log.service.js';
 import { RadioActivity } from '../src/rf/radio-activity.js';
 import { createTestApp, eventually, type TestApp } from './helpers.js';
 
@@ -17,9 +24,9 @@ import { createTestApp, eventually, type TestApp } from './helpers.js';
  */
 const press = (name: string) =>
   Buffer.from(
-    readFileSync(join(import.meta.dirname, '..', '..', `${name}.complex16s`)).map(
-      (byte) => byte ^ 0x80,
-    ),
+    readFileSync(
+      join(import.meta.dirname, '..', '..', `${name}.complex16s`),
+    ).map((byte) => byte ^ 0x80),
   );
 const LIGHT = press('Fan Light Button');
 const LOW = press('fan low button');
@@ -33,7 +40,8 @@ const OFF = press('fan off button');
  */
 function fromAfar(name: string): Buffer {
   const near = new Int8Array(
-    readFileSync(join(import.meta.dirname, '..', '..', `${name}.complex16s`)).buffer,
+    readFileSync(join(import.meta.dirname, '..', '..', `${name}.complex16s`))
+      .buffer,
   );
   let seed = 24680;
   const uniform = () => {
@@ -41,14 +49,21 @@ function fromAfar(name: string): Buffer {
     return (seed >>> 8) / 2 ** 24;
   };
   const noise = () =>
-    3 * Math.sqrt(-2 * Math.log(uniform() + 1e-9)) * Math.cos(2 * Math.PI * uniform());
+    3 *
+    Math.sqrt(-2 * Math.log(uniform() + 1e-9)) *
+    Math.cos(2 * Math.PI * uniform());
   const out = Buffer.alloc(near.length);
   for (let n = 0; n < near.length / 2; n++) {
     const angle = (2 * Math.PI * 296_000 * n) / 1_000_000;
-    const i = (near[2 * n] * Math.cos(angle) - near[2 * n + 1] * Math.sin(angle)) / 8;
-    const q = (near[2 * n] * Math.sin(angle) + near[2 * n + 1] * Math.cos(angle)) / 8;
+    const i =
+      (near[2 * n] * Math.cos(angle) - near[2 * n + 1] * Math.sin(angle)) / 8;
+    const q =
+      (near[2 * n] * Math.sin(angle) + near[2 * n + 1] * Math.cos(angle)) / 8;
     out[2 * n] = Math.max(0, Math.min(255, Math.round(i + noise() + 127.5)));
-    out[2 * n + 1] = Math.max(0, Math.min(255, Math.round(q + noise() + 127.5)));
+    out[2 * n + 1] = Math.max(
+      0,
+      Math.min(255, Math.round(q + noise() + 127.5)),
+    );
   }
   return out;
 }
@@ -97,17 +112,23 @@ describe('following the real remote', () => {
   let listener: RemoteListenerService;
 
   const api = () => request(t.app.getHttpServer());
-  const fan = async (id = 'ceiling-fan') => (await api().get(`/api/fans/${id}`).expect(200)).body;
-  const listening = async () => (await api().get('/api/capture').expect(200)).body.listening;
+  const fan = async (id = 'ceiling-fan') =>
+    (await api().get(`/api/fans/${id}`).expect(200)).body;
+  const listening = async () =>
+    (await api().get('/api/capture').expect(200)).body.listening;
   /** The stream that is running now. */
   const live = () => {
     const stream = streams.at(-1);
-    if (!stream || stream.stopped) throw new Error('The receiver is not listening');
+    if (!stream || stream.stopped)
+      throw new Error('The receiver is not listening');
     return stream;
   };
   const follow = async (id = 'ceiling-fan', followRemote = true) => {
     const { id: _, state: __, ...input } = await fan(id);
-    await api().put(`/api/fans/${id}`).send({ ...input, followRemote }).expect(200);
+    await api()
+      .put(`/api/fans/${id}`)
+      .send({ ...input, followRemote })
+      .expect(200);
     await listener.reconcile();
   };
   const plug = (present: boolean) => {
@@ -120,7 +141,10 @@ describe('following the real remote', () => {
   };
 
   beforeEach(async () => {
-    t = await createTestApp({ CAPTURE_FILE: undefined, CAPTURE_DEVICE: undefined });
+    t = await createTestApp({
+      CAPTURE_FILE: undefined,
+      CAPTURE_DEVICE: undefined,
+    });
     usb = mkdtempSync(join(tmpdir(), 'fancontroller-usb-'));
     plug(true);
     const capture = t.app.get(CaptureService);
@@ -137,6 +161,7 @@ describe('following the real remote', () => {
     };
     listener.now = () => clock;
     t.app.get(RadioActivity).now = () => clock;
+    t.app.get(RemoteLogService).now = () => clock;
   });
 
   afterEach(async () => {
@@ -158,7 +183,15 @@ describe('following the real remote', () => {
     expect(streams).toHaveLength(1);
     expect(streams[0].tool).toBe('rtl_sdr');
     // 125 kHz below the fan, and no sample count: it goes on until stopped.
-    expect(streams[0].args).toEqual(['-f', '303816000', '-s', '1000000', '-b', '65536', '-']);
+    expect(streams[0].args).toEqual([
+      '-f',
+      '303816000',
+      '-s',
+      '1000000',
+      '-b',
+      '65536',
+      '-',
+    ]);
     expect(await listening()).toEqual({
       active: true,
       frequenciesHz: [303_941_000],
@@ -192,7 +225,11 @@ describe('following the real remote', () => {
     live().play(LIGHT);
     await eventually(async () => expect((await fan()).state.light).toBe(false));
 
-    expect((await fan()).state).toEqual({ light: false, speed: 0, lastSpeed: 3 });
+    expect((await fan()).state).toEqual({
+      light: false,
+      speed: 0,
+      lastSpeed: 3,
+    });
     expect(t.transmitter.sent).toEqual([]);
     // Recorded just after the state changes, so it can lag a moment behind.
     await eventually(async () =>
@@ -229,7 +266,10 @@ describe('following the real remote', () => {
     await follow();
 
     // The app turns the light on; the receiver hears that very transmission.
-    await api().post('/api/fans/ceiling-fan/command').send({ type: 'light', on: true }).expect(200);
+    await api()
+      .post('/api/fans/ceiling-fan/command')
+      .send({ type: 'light', on: true })
+      .expect(200);
     live().play(LIGHT);
     // Later a person presses Low on the remote.
     clock += 5000;
@@ -317,7 +357,10 @@ describe('following the real remote', () => {
         ...ceiling,
         name: 'Bedroom Fan',
         rf: { ...ceiling.rf, frequencyHz: 304_000_000 },
-        light: { mode: 'toggle', toggleCode: '101100100100100101100100100101100100100' },
+        light: {
+          mode: 'toggle',
+          toggleCode: '101100100100100101100100100101100100100',
+        },
         followRemote: true,
       })
       .expect(201);
@@ -342,14 +385,20 @@ describe('following the real remote', () => {
 
     // Low is on both remotes here; the light codes differ.
     live().play(LOW);
-    await eventually(async () => expect((await fan('bedroom-fan')).state.speed).toBe(1));
+    await eventually(async () =>
+      expect((await fan('bedroom-fan')).state.speed).toBe(1),
+    );
     live().play(LIGHT);
     await eventually(async () => expect((await fan()).state.light).toBe(true));
 
     expect((await fan()).state.speed).toBe(1);
     expect((await fan('bedroom-fan')).state.light).toBe(false);
     // Out of reach, so nothing is assumed about it.
-    expect((await fan('office-fan')).state).toEqual({ light: false, speed: 0, lastSpeed: 0 });
+    expect((await fan('office-fan')).state).toEqual({
+      light: false,
+      speed: 0,
+      lastSpeed: 0,
+    });
   });
 
   it('turns a fan back on when its power button is a toggle', async () => {
@@ -377,7 +426,10 @@ describe('following the real remote', () => {
     await eventually(async () => expect((await fan()).state.speed).toBe(1));
 
     await eventually(async () =>
-      expect((await listening()).lastHeard).toMatchObject({ fanId: 'ceiling-fan', what: 'Low' }),
+      expect((await listening()).lastHeard).toMatchObject({
+        fanId: 'ceiling-fan',
+        what: 'Low',
+      }),
     );
     const { lastHeard } = await listening();
     // Heard, but only just.
@@ -387,21 +439,37 @@ describe('following the real remote', () => {
 
   it('listens with the gain chosen in the settings', async () => {
     await follow();
-    expect((await api().get('/api/settings').expect(200)).body.receiver).toEqual({
+    expect(
+      (await api().get('/api/settings').expect(200)).body.receiver,
+    ).toEqual({
       listenGain: 'normal',
       hopBands: false,
       priorityFanId: null,
     });
 
-    await api().patch('/api/settings').send({ receiver: { listenGain: 'max' } }).expect(200);
+    await api()
+      .patch('/api/settings')
+      .send({ receiver: { listenGain: 'max' } })
+      .expect(200);
     await listener.reconcile();
 
     expect(streams[0].stopped).toBe(true);
     expect(streams).toHaveLength(2);
     expect(streams[1].args).toEqual([
-      '-f', '303816000', '-s', '1000000', '-b', '65536', '-g', '49.6', '-',
+      '-f',
+      '303816000',
+      '-s',
+      '1000000',
+      '-b',
+      '65536',
+      '-g',
+      '49.6',
+      '-',
     ]);
-    await api().patch('/api/settings').send({ receiver: { listenGain: 'loud' } }).expect(400);
+    await api()
+      .patch('/api/settings')
+      .send({ receiver: { listenGain: 'loud' } })
+      .expect(400);
   });
 
   describe('with fans on two bands', () => {
@@ -422,7 +490,10 @@ describe('following the real remote', () => {
       streams.splice(0, streams.length - 1);
     });
     const takeTurns = async (hopBands: boolean) => {
-      await api().patch('/api/settings').send({ receiver: { hopBands } }).expect(200);
+      await api()
+        .patch('/api/settings')
+        .send({ receiver: { hopBands } })
+        .expect(200);
       await listener.reconcile();
     };
     const tunedTo = () => live().args[1];
@@ -473,7 +544,9 @@ describe('following the real remote', () => {
       expect(tunedTo()).toBe('433795000');
 
       live().play(LOW);
-      await eventually(async () => expect((await fan('office-fan')).state.speed).toBe(1));
+      await eventually(async () =>
+        expect((await fan('office-fan')).state.speed).toBe(1),
+      );
 
       // Both remotes send the same code, but only one of them is on this band.
       expect((await fan()).state.speed).toBe(0);
@@ -482,7 +555,9 @@ describe('following the real remote', () => {
     it('stays where a remote was just used, though not for ever', async () => {
       await takeTurns(true);
       live().play(LIGHT);
-      await eventually(async () => expect((await fan()).state.light).toBe(true));
+      await eventually(async () =>
+        expect((await fan()).state.light).toBe(true),
+      );
 
       // Its turn is long over, but a second press is likely.
       clock += 9000;
@@ -500,7 +575,9 @@ describe('following the real remote', () => {
         tuned.push(tunedTo());
         live().play(LIGHT);
         const now = new Date(clock).toISOString();
-        await eventually(async () => expect((await listening()).lastHeard.at).toBe(now));
+        await eventually(async () =>
+          expect((await listening()).lastHeard.at).toBe(now),
+        );
         await listener.reconcile();
       }
       // Half a minute on the office fan's band, then the other one had its turn.
@@ -509,7 +586,10 @@ describe('following the real remote', () => {
     });
 
     const prioritise = async (priorityFanId: string | null) => {
-      await api().patch('/api/settings').send({ receiver: { priorityFanId } }).expect(200);
+      await api()
+        .patch('/api/settings')
+        .send({ receiver: { priorityFanId } })
+        .expect(200);
       await listener.reconcile();
     };
 
@@ -567,7 +647,10 @@ describe('following the real remote', () => {
       await listener.reconcile();
       expect(tunedTo()).toBe('433795000');
 
-      await api().patch('/api/settings').send({ receiver: { priorityFanId: '' } }).expect(400);
+      await api()
+        .patch('/api/settings')
+        .send({ receiver: { priorityFanId: '' } })
+        .expect(400);
     });
 
     it('goes back to one band when taking turns is switched off', async () => {
@@ -583,6 +666,94 @@ describe('following the real remote', () => {
         frequenciesHz: [303_941_000],
         outOfRangeFanIds: ['office-fan'],
       });
+    });
+  });
+
+  describe('the log of what was heard', () => {
+    const log = async (query = '') =>
+      (await api().get(`/api/capture/log${query}`).expect(200)).body as {
+        at: string;
+        code: string;
+        match: { fanId: string; fanName: string; what: string } | null;
+        own: boolean;
+        strengthDb: number;
+      }[];
+
+    it('keeps every press, newest first, with the button it was', async () => {
+      await follow();
+
+      live().play(LIGHT);
+      live().play(LOW);
+      await eventually(async () => expect(await log()).toHaveLength(2));
+
+      const [low, light] = await log();
+      expect(light.match).toEqual({
+        fanId: 'ceiling-fan',
+        fanName: expect.any(String),
+        what: 'Light',
+      });
+      expect(low.match?.what).toBe('Low');
+      expect(light.code).toMatch(/^[01]+$/);
+      expect(light.own).toBe(false);
+      expect(light.strengthDb).toBeGreaterThan(6);
+    });
+
+    it('keeps codes no fan knows, and the app’s own transmissions, marked as such', async () => {
+      await follow();
+      const { id: _, state: __, ...input } = await fan();
+      // The light button is no longer this fan's.
+      await api()
+        .put('/api/fans/ceiling-fan')
+        .send({ ...input, light: { mode: 'none' } })
+        .expect(200);
+      await listener.reconcile();
+
+      live().play(LIGHT);
+      await eventually(async () => expect(await log()).toHaveLength(1));
+      expect((await log())[0]).toMatchObject({ match: null, own: false });
+
+      clock += 5000;
+      await api()
+        .post('/api/fans/ceiling-fan/command')
+        .send({ type: 'speed', speed: 1 })
+        .expect(200);
+      live().play(LOW);
+      await eventually(async () => expect(await log()).toHaveLength(2));
+      expect((await log())[0]).toMatchObject({
+        own: true,
+        match: { what: 'Low' },
+      });
+    });
+
+    it('counts a held button once, survives a restart, and forgets after 48 hours', async () => {
+      await follow();
+      const from = 560 * 2000;
+      const to = 760 * 2000;
+      live().play(
+        Buffer.concat([
+          LIGHT.subarray(0, from),
+          ...Array.from({ length: 15 }, () => LIGHT.subarray(from, to)),
+          LIGHT.subarray(to),
+        ]),
+      );
+      await eventually(async () => expect(await log()).toHaveLength(1));
+      // Written to disk once the press is over.
+      await eventually(() =>
+        expect(
+          readFileSync(join(t.dataDir, 'remote-log.jsonl'), 'utf8')
+            .trim()
+            .split('\n'),
+        ).toHaveLength(1),
+      );
+
+      expect(await log(`?since=${clock + 60_000}`)).toEqual([]);
+      clock += 49 * 60 * 60 * 1000;
+      expect(await log()).toEqual([]);
+
+      await api().delete('/api/capture/log').expect(204);
+      expect(readFileSync(join(t.dataDir, 'remote-log.jsonl'), 'utf8')).toBe(
+        '',
+      );
     });
   });
 

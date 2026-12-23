@@ -6,11 +6,12 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { CaptureController } from './capture.controller.js';
 import { CaptureService } from './capture.service.js';
 import { RemoteListenerService } from './remote-listener.service.js';
+import { RemoteLogService } from './remote-log.service.js';
 
 @Module({
   imports: [CoreModule, FansModule, RfModule, SettingsModule],
   controllers: [CaptureController],
-  providers: [CaptureService, RemoteListenerService],
+  providers: [CaptureService, RemoteListenerService, RemoteLogService],
   exports: [CaptureService],
 })
 export class CaptureModule {}

@@ -1,11 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterNextRender,
+  inject,
+  Injector,
   input,
   model,
   output,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { CodeWave } from './code-wave';
 
 /** What the last recording into a field came to. */
 export interface CodeNote {
@@ -23,24 +30,38 @@ export interface CodeNote {
 @Component({
   selector: 'app-code-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, CodeWave],
   template: `
     <label class="field">
       <span>{{ label() }}</span>
       <div class="row" [class.with-record]="canRecord()">
-        <textarea
-          class="code"
-          rows="1"
-          inputmode="numeric"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          placeholder="1011001001…"
-          [ngModel]="value()"
-          (ngModelChange)="value.set(clean($event))"
-          (keydown.enter)="$event.preventDefault()"
-          [attr.aria-invalid]="value() !== '' && !valid() ? true : null"
-        ></textarea>
+        @if (valid() && !editing()) {
+          <button
+            type="button"
+            class="wave"
+            [attr.aria-label]="'Edit the bits of ' + label()"
+            (click)="edit()"
+          >
+            <app-code-wave [code]="value()" [symbolUs]="symbolUs()" />
+            <span class="edit-hint" aria-hidden="true">Edit bits</span>
+          </button>
+        } @else {
+          <textarea
+            #bits
+            class="code"
+            rows="1"
+            inputmode="numeric"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="1011001001…"
+            [ngModel]="value()"
+            (ngModelChange)="value.set(clean($event))"
+            (keydown.enter)="$event.preventDefault()"
+            [attr.aria-invalid]="value() !== '' && !valid() ? true : null"
+            (blur)="editing.set(false)"
+          ></textarea>
+        }
         @if (canRecord()) {
           <button
             type="button"
@@ -103,6 +124,51 @@ export interface CodeNote {
     textarea {
       min-width: 0;
       width: 100%;
+    }
+
+    .wave {
+      position: relative;
+      display: block;
+      min-width: 0;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: text;
+      border-radius: 10px;
+    }
+
+    .wave:focus-visible {
+      outline: none;
+      box-shadow: var(--focus);
+    }
+
+    .edit-hint {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .wave:hover .edit-hint,
+    .wave:focus-visible .edit-hint {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .edit-hint {
+        opacity: 0.85;
+      }
     }
 
     textarea[aria-invalid] {
@@ -178,7 +244,8 @@ export interface CodeNote {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       }
 
-      .row.with-record textarea {
+      .row.with-record textarea,
+      .row.with-record .wave {
         grid-column: 1 / -1;
       }
     }
@@ -202,10 +269,22 @@ export class CodeField {
   /** Some field is being recorded: there is one receiver, so the rest wait. */
   readonly busy = input(false);
   readonly note = input<CodeNote>();
+  /** Length of one symbol, to say how long the code lasts on the air. */
+  readonly symbolUs = input<number | null>(null);
   /** Asks the page to transmit this code with the radio settings on screen. */
   readonly test = output<string>();
   /** Asks the page to listen for this button on the remote. */
   readonly record = output<void>();
+
+  /** Showing the raw 0s and 1s instead of the waveform. */
+  protected readonly editing = signal(false);
+  private readonly bits = viewChild<ElementRef<HTMLTextAreaElement>>('bits');
+  private readonly injector = inject(Injector);
+
+  protected edit(): void {
+    this.editing.set(true);
+    afterNextRender(() => this.bits()?.nativeElement.focus(), { injector: this.injector });
+  }
 
   protected valid(): boolean {
     return /^[01]+$/.test(this.value());

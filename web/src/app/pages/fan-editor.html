@@ -172,6 +172,7 @@
             [canRecord]="canRecord"
             [listening]="listeningTo() === 'toggleCode'"
             [busy]="receiverBusy()"
+            [symbolUs]="draft.bit1Us"
             [note]="notes().get('toggleCode')"
             (test)="test($event)"
             (record)="record('toggleCode')"
@@ -189,6 +190,7 @@
             [canRecord]="canRecord"
             [listening]="listeningTo() === 'onCode'"
             [busy]="receiverBusy()"
+            [symbolUs]="draft.bit1Us"
             [note]="notes().get('onCode')"
             (test)="test($event)"
             (record)="record('onCode')"
@@ -200,6 +202,7 @@
             [canRecord]="canRecord"
             [listening]="listeningTo() === 'offCode'"
             [busy]="receiverBusy()"
+            [symbolUs]="draft.bit1Us"
             [note]="notes().get('offCode')"
             (test)="test($event)"
             (record)="record('offCode')"
@@ -217,6 +220,7 @@
         [canRecord]="canRecord"
         [listening]="listeningTo() === 'fanOffCode'"
         [busy]="receiverBusy()"
+        [symbolUs]="draft.bit1Us"
         [note]="notes().get('fanOffCode')"
         (test)="test($event)"
         (record)="record('fanOffCode')"
@@ -254,6 +258,7 @@
               [canRecord]="canRecord"
               [listening]="listeningTo() === speed"
               [busy]="receiverBusy()"
+            [symbolUs]="draft.bit1Us"
               [note]="notes().get(speed)"
               (test)="test($event)"
               (record)="record(speed)"
@@ -333,6 +338,7 @@
               [canRecord]="canRecord"
               [listening]="listeningTo() === button"
               [busy]="receiverBusy()"
+            [symbolUs]="draft.bit1Us"
               [note]="notes().get(button)"
               (test)="test($event)"
               (record)="record(button)"
@@ -377,7 +383,7 @@
       @if (following(); as f) {
         <p class="following" [class.bad]="!f.ok" role="status">
           <span class="pip" [class.ok]="f.ok" [class.bad]="!f.ok"></span>
-          <span>{{ f.text }}</span>
+          <span>{{ f.text }} <a routerLink="/remote-log">See everything heard</a></span>
         </p>
       } @else if (draft.followRemote) {
         <p class="hint">Listening starts when the fan is saved.</p>

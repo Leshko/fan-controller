@@ -18,7 +18,8 @@ import {
 } from './capture.service.js';
 import { Channelizer } from './channelizer.js';
 import { decodeOok, type IqFormat } from './ook-decoder.js';
-import { allBands, controlFor } from './remote-match.js';
+import { allBands, controlFor, type HeardControl } from './remote-match.js';
+import { RemoteLogService } from './remote-log.service.js';
 
 /** A receiver tool left running, delivering samples until it is stopped. */
 export interface SampleStream {
@@ -73,10 +74,15 @@ export const streamFrom: Streamer = (tool, args) => {
       resolve();
     };
     child.on('error', (error: NodeJS.ErrnoException) =>
-      finish(error.code === 'ENOENT' ? `${tool} is not installed` : error.message),
+      finish(
+        error.code === 'ENOENT' ? `${tool} is not installed` : error.message,
+      ),
     );
     child.on('exit', (code) =>
-      finish(stderr.trim().split('\n').pop() || `${tool} stopped (exit code ${code})`),
+      finish(
+        stderr.trim().split('\n').pop() ||
+          `${tool} stopped (exit code ${code})`,
+      ),
     );
   });
   child.stderr.on('data', (text: Buffer) => {
@@ -131,7 +137,9 @@ interface Press {
  * tracked state is moved along, without transmitting anything.
  */
 @Injectable()
-export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDestroy {
+export class RemoteListenerService
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new Logger(RemoteListenerService.name);
   private running: Running | null = null;
   /** One start, stop or retune at a time. */
@@ -161,6 +169,7 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
     private readonly fans: FansService,
     private readonly activity: RadioActivity,
     private readonly settings: SettingsService,
+    private readonly log: RemoteLogService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -173,7 +182,9 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
       if (change.kind !== 'state') void this.reconcile();
     });
     // The gain the receiver listens with is a setting.
-    this.settingsChanges = this.settings.changed.subscribe(() => void this.reconcile());
+    this.settingsChanges = this.settings.changed.subscribe(
+      () => void this.reconcile(),
+    );
     this.timer = setInterval(() => void this.reconcile(), CHECK_MS);
     this.timer.unref();
     void this.reconcile();
@@ -260,12 +271,14 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
     if (bands.length > 1 && this.running) {
       // Not in the middle of a press, and not straight after one.
       const pressed =
-        this.running.finder.busy || this.running.channels.some((each) => each.finder.busy);
+        this.running.finder.busy ||
+        this.running.channels.some((each) => each.finder.busy);
       const stay = Math.min(
         pressed ? Infinity : this.turn.stayUntil,
         this.turn.since + MAX_STAY_MS,
       );
-      if (now - this.turn.since >= turns[this.turn.index].ms && now >= stay) this.turn.index++;
+      if (now - this.turn.since >= turns[this.turn.index].ms && now >= stay)
+        this.turn.index++;
     }
     if (bands.length > 1 !== this.takingTurns) {
       this.takingTurns = bands.length > 1;
@@ -284,14 +297,16 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
 
     const plan = this.capture.streamPlan(band.frequencyHz);
     if (!plan) return;
-    const frequencies = [...new Set(band.inside.map((fan) => fan.rf.frequencyHz))].sort(
-      (a, b) => a - b,
-    );
+    const frequencies = [
+      ...new Set(band.inside.map((fan) => fan.rf.frequencyHz)),
+    ].sort((a, b) => a - b);
     const setup = JSON.stringify([plan.tool, plan.args, frequencies]);
     if (this.running?.setup !== setup) {
       await this.stop();
       if (now - this.failedAt < RETRY_MS) {
-        this.report(listenedTo, inside, outside, priority, { problem: this.problem });
+        this.report(listenedTo, inside, outside, priority, {
+          problem: this.problem,
+        });
         return;
       }
       this.start(band.frequencyHz, plan, frequencies, setup);
@@ -302,7 +317,10 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
     if (bands.length > 1) {
       // The next frequency's turn comes round without waiting for the regular check.
       const left = this.turn.since + turnMs - now;
-      this.turnTimer = setTimeout(() => void this.reconcile(), Math.max(left, 250) + 20);
+      this.turnTimer = setTimeout(
+        () => void this.reconcile(),
+        Math.max(left, 250) + 20,
+      );
       this.turnTimer.unref();
     }
     this.report(listenedTo, inside, outside, priority, { problem: null });
@@ -323,7 +341,11 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
       finder: new BurstFinder(plan.format),
       channels: frequencies.map((hz) => {
         const mixer = new Channelizer(plan.format, hz - plan.centreHz);
-        return { frequencyHz: hz, mixer, finder: new BurstFinder(mixer.format) };
+        return {
+          frequencyHz: hz,
+          mixer,
+          finder: new BurstFinder(mixer.format),
+        };
       }),
     };
     this.running = running;
@@ -340,7 +362,8 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
       void this.reconcile();
     });
     // Taking turns would otherwise fill the log with a line every few seconds.
-    if (!this.takingTurns) this.logger.log(`Listening for remotes near ${frequencyHz} Hz`);
+    if (!this.takingTurns)
+      this.logger.log(`Listening for remotes near ${frequencyHz} Hz`);
   }
 
   private async stop(): Promise<void> {
@@ -372,24 +395,36 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
   private hear(running: Running, samples: Buffer): void {
     if (this.running !== running) return;
     // A press loud enough for both is found twice, and counted once.
-    const found: { burst: Burst; format: IqFormat; frequencyHz: number | null }[] = [];
+    const found: {
+      burst: Burst;
+      format: IqFormat;
+      frequencyHz: number | null;
+    }[] = [];
     for (const burst of running.finder.push(samples)) {
       found.push({ burst, format: running.plan.format, frequencyHz: null });
     }
     for (const channel of running.channels) {
       for (const burst of channel.finder.push(channel.mixer.push(samples))) {
-        found.push({ burst, format: channel.mixer.format, frequencyHz: channel.frequencyHz });
+        found.push({
+          burst,
+          format: channel.mixer.format,
+          frequencyHz: channel.frequencyHz,
+        });
       }
     }
     if (found.length === 0) return;
     // The last sample just arrived, so the stream's clock can be read off ours.
     const streamStartedAt = this.now() - running.finder.positionMs;
     for (const { burst, format, frequencyHz } of found) {
-      void this.consider(running, burst, format, frequencyHz, streamStartedAt).catch(
-        (error: unknown) => {
-          this.logger.error(`Could not act on what was heard: ${String(error)}`);
-        },
-      );
+      void this.consider(
+        running,
+        burst,
+        format,
+        frequencyHz,
+        streamStartedAt,
+      ).catch((error: unknown) => {
+        this.logger.error(`Could not act on what was heard: ${String(error)}`);
+      });
     }
   }
 
@@ -406,13 +441,12 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
   ): Promise<void> {
     const from = streamStartedAt + burst.startMs;
     const to = streamStartedAt + burst.endMs;
-    if (this.activity.overlaps(from - OWN_AFTER_MS, to + OWN_BEFORE_MS)) return;
+    const own = this.activity.overlaps(from - OWN_AFTER_MS, to + OWN_BEFORE_MS);
 
     const decoded = decodeOok(burst.iq, format);
     const heard = decoded.candidates
       .filter((candidate) => candidate.seen >= MIN_SEEN)
       .map((candidate) => candidate.code);
-    if (heard.length === 0) return;
 
     // The fans whose remotes are in the stretch the receiver is on just now.
     const fans = this.fans
@@ -424,16 +458,55 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
           fan.rf.frequencyHz <= running.frequencyHz + running.plan.spanHz &&
           (frequencyHz === null || fan.rf.frequencyHz === frequencyHz),
       );
+    const matches =
+      heard.length === 0
+        ? []
+        : fans
+            .map((fan) => ({ fan, match: controlFor(fan, heard) }))
+            .filter(
+              (each): each is { fan: Fan; match: HeardControl } =>
+                each.match !== null,
+            );
+
+    // Everything heard goes in the log, whether or not it is any fan's.
+    const top = decoded.candidates[0];
+    if (top) {
+      const first = matches[0];
+      this.log.heard({
+        at: new Date(from).toISOString(),
+        atMs: from,
+        code: heard[0] ?? top.code,
+        seen:
+          decoded.candidates.find(
+            (each) => each.code === (heard[0] ?? top.code),
+          )?.seen ?? top.seen,
+        strengthDb: decoded.strengthDb,
+        symbolUs: decoded.symbolUs,
+        frequencyHz: frequencyHz ?? running.frequencyHz,
+        match: first
+          ? {
+              fanId: first.fan.id,
+              fanName: first.fan.name,
+              what: first.match.label,
+            }
+          : null,
+        own,
+      });
+    }
+    if (own || matches.length === 0) return;
+
     let changed = false;
-    for (const fan of fans) {
-      const match = controlFor(fan, heard);
-      if (!match) continue;
+    for (const { fan, match } of matches) {
       const key = `${fan.id} ${JSON.stringify(match.control)}`;
       const before = this.presses.get(key);
-      const samePress = before !== undefined && burst.startMs - before.endMs < SAME_PRESS_MS;
+      const samePress =
+        before !== undefined && burst.startMs - before.endMs < SAME_PRESS_MS;
       const press: Press = {
         endMs: Math.max(burst.endMs, samePress ? before.endMs : 0),
-        strengthDb: Math.max(decoded.strengthDb, samePress ? before.strengthDb : 0),
+        strengthDb: Math.max(
+          decoded.strengthDb,
+          samePress ? before.strengthDb : 0,
+        ),
       };
       this.presses.set(key, press);
       if (samePress) {
@@ -450,7 +523,9 @@ export class RemoteListenerService implements OnApplicationBootstrap, OnModuleDe
         continue;
       }
 
-      this.logger.log(`Remote: ${fan.name}, ${match.label} (${decoded.strengthDb} dB)`);
+      this.logger.log(
+        `Remote: ${fan.name}, ${match.label} (${decoded.strengthDb} dB)`,
+      );
       // Set before anything is awaited: the next turn must not start meanwhile.
       this.turn.stayUntil = this.now() + STAY_AFTER_PRESS_MS;
       await this.fans.pressedOnRemote(fan.id, match.control);

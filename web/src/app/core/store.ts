@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Api } from './api';
-import type { CaptureStatus, Fan, MqttStatus, UpdateStatus } from './models';
+import type { CaptureStatus, Fan, MqttStatus, RemoteLogEntry, UpdateStatus } from './models';
 
 /**
  * The live picture of the controller. It is loaded once and then kept current
@@ -17,6 +17,8 @@ export class Store {
   readonly update = signal<UpdateStatus | null>(null);
   /** The USB radio receiver for recording remotes; changes as it is plugged in and out. */
   readonly receiver = signal<CaptureStatus | null>(null);
+  /** The latest thing the receiver heard, or more of a press still going on. */
+  readonly heard = signal<RemoteLogEntry | null>(null);
   /** False while the connection to the controller is down. */
   readonly connected = signal(true);
 
@@ -37,12 +39,9 @@ export class Store {
       this.fans.update((fans) => fans?.filter((f) => f.id !== id) ?? null);
     });
     events.addEventListener('mqtt', (e) => this.mqtt.set(parse<MqttStatus>(e)));
-    events.addEventListener('update', (e) =>
-      this.update.set(parse<UpdateStatus>(e)),
-    );
-    events.addEventListener('capture', (e) =>
-      this.receiver.set(parse<CaptureStatus>(e)),
-    );
+    events.addEventListener('update', (e) => this.update.set(parse<UpdateStatus>(e)));
+    events.addEventListener('capture', (e) => this.receiver.set(parse<CaptureStatus>(e)));
+    events.addEventListener('remoteLog', (e) => this.heard.set(parse<RemoteLogEntry>(e)));
     // EventSource reconnects by itself; this only drives the "offline" banner.
     events.onerror = () => this.connected.set(false);
   }

@@ -209,6 +209,7 @@
         }
         @if (following(); as f) {
           <h3>Following the remotes</h3>
+          <p class="small"><a routerLink="/remote-log">Open the remote log</a> to see everything the receiver heard in the last 48 hours.</p>
           @if (f.active) {
             <dl>
               <div>

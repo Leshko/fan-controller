@@ -1,0 +1,197 @@
+<div class="head">
+  <div>
+    <h1>Remote log</h1>
+    <p class="sub">
+      @if (listening(); as l) {
+        @if (l.active) {
+          <span class="live"><span class="pulse-dot" aria-hidden="true"></span> Listening</span>
+          near {{ mhz(l.frequenciesHz[0]) }}{{ l.frequenciesHz.length > 1 ? ' and more' : '' }}
+        } @else {
+          <span class="pip bad" aria-hidden="true"></span>
+          Not listening: {{ l.problem ?? 'the receiver is busy at the moment.' }}
+        }
+      } @else {
+        Not listening: no fan is set to follow its remote.
+      }
+    </p>
+    <p class="sub">Everything the receiver hears is kept for 48 hours.</p>
+  </div>
+  <div class="head-actions">
+    <button type="button" class="btn small quiet" (click)="load()">Refresh</button>
+    <button
+      type="button"
+      class="btn small"
+      [class.danger]="confirmClear()"
+      [disabled]="!entries()?.length"
+      (click)="clear()"
+      (blur)="confirmClear.set(false)"
+    >
+      {{ confirmClear() ? 'Clear everything?' : 'Clear' }}
+    </button>
+  </div>
+</div>
+
+@if (loadError(); as e) {
+  <p class="notice error">
+    {{ e }} <button type="button" class="btn small" (click)="load()">Try again</button>
+  </p>
+}
+
+<section class="panel chart-panel" aria-label="Activity">
+  <div class="toolbar">
+    <div class="seg small" role="group" aria-label="Time range">
+      @for (r of ranges; track r.hours) {
+        <button type="button" [class.active]="hours() === r.hours" (click)="setRange(r.hours)">
+          {{ r.label }}
+        </button>
+      }
+    </div>
+    <div class="totals">
+      <span
+        ><b>{{ counts().all }}</b> heard</span
+      >
+      <span class="k-matched"><i></i>{{ counts().matched }} matched</span>
+      <span class="k-unknown"><i></i>{{ counts().unknown }} unknown</span>
+      @if (counts().own) {
+        <span class="k-own"><i></i>{{ counts().own }} from the app</span>
+      }
+    </div>
+  </div>
+
+  @let c = chart();
+  <div
+    class="chart"
+    role="img"
+    [attr.aria-label]="counts().all + ' heard in the last ' + hours() + ' hours'"
+  >
+    <div class="bars">
+      @for (bar of c.bars; track bar.x) {
+        <div class="bar" [title]="barTitle(bar)" [class.empty]="bar.total === 0">
+          <div class="seg-own" [style.height.%]="bar.own"></div>
+          <div class="seg-unknown" [style.height.%]="bar.unknown"></div>
+          <div class="seg-matched" [style.height.%]="bar.matched"></div>
+        </div>
+      }
+    </div>
+    <div class="axis" aria-hidden="true">
+      @for (l of c.labels; track l.left) {
+        <span [style.left.%]="l.left">{{
+          l.at | date: (hours() > 24 ? 'EEE h a' : 'h:mm a')
+        }}</span>
+      }
+    </div>
+  </div>
+</section>
+
+<div class="filters">
+  <div class="seg small kinds" role="group" aria-label="Show">
+    <button type="button" [class.active]="kind() === 'all'" (click)="setKind('all')">All</button>
+    <button type="button" [class.active]="kind() === 'matched'" (click)="setKind('matched')">
+      Matched
+    </button>
+    <button type="button" [class.active]="kind() === 'unknown'" (click)="setKind('unknown')">
+      Unknown
+    </button>
+    <button type="button" [class.active]="kind() === 'own'" (click)="setKind('own')">App</button>
+  </div>
+  <div class="filter-fields">
+    @if (fans().length > 1) {
+      <select aria-label="Fan" [ngModel]="fanId()" (ngModelChange)="fanId.set($event)">
+        <option value="">All fans</option>
+        @for (f of fans(); track f.id) {
+          <option [value]="f.id">{{ f.name }}</option>
+        }
+      </select>
+    }
+    <input
+      type="search"
+      placeholder="Search button or bits"
+      aria-label="Search"
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+    />
+  </div>
+</div>
+
+@if (entries() === null && !loadError()) {
+  <p class="muted">Loading…</p>
+} @else if (filtered().length === 0) {
+  <div class="panel empty-state">
+    <svg viewBox="0 0 120 40" aria-hidden="true">
+      <path d="M0 30 H20 V10 H28 V30 H40 V10 H44 V30 H60 V10 H68 V30 H80 V10 H84 V30 H120" />
+    </svg>
+    <p>
+      Nothing heard{{ kind() !== 'all' || search() || fanId() ? ' that matches' : '' }} in the last
+      {{ hours() }} hours.
+    </p>
+  </div>
+} @else {
+  @for (d of days(); track d.day) {
+    <h2 class="day">{{ d.entries[0].at | date: 'EEEE, MMM d' }}</h2>
+    <ol class="log">
+      @for (e of d.entries; track key(e)) {
+        <li [class]="'entry ' + kindOf(e)" [class.open]="isOpen(e)">
+          <button type="button" class="row" [attr.aria-expanded]="isOpen(e)" (click)="toggle(e)">
+            <time [attr.datetime]="e.at">{{ e.at | date: 'h:mm:ss a' }}</time>
+            <span class="what">
+              <span class="badge" aria-hidden="true"></span>
+              <span class="name">{{ title(e) }}</span>
+              @if (heldFor(e); as h) {
+                <span class="held">{{ h }}</span>
+              }
+            </span>
+            <app-code-wave class="mini" [code]="e.code" [compact]="true" />
+            <span class="meter" [title]="signal(e)">
+              <span [style.width.%]="strength(e)"></span>
+            </span>
+          </button>
+          @if (isOpen(e)) {
+            <div class="detail">
+              <app-code-wave [code]="e.code" [symbolUs]="e.symbolUs" />
+              <dl>
+                <div>
+                  <dt>Signal</dt>
+                  <dd>{{ signal(e) }}</dd>
+                </div>
+                <div>
+                  <dt>Frequency</dt>
+                  <dd>{{ mhz(e.frequencyHz) }}</dd>
+                </div>
+                <div>
+                  <dt>Repeats heard</dt>
+                  <dd>{{ e.seen }}</dd>
+                </div>
+                @if (e.symbolUs) {
+                  <div>
+                    <dt>Symbol</dt>
+                    <dd>{{ e.symbolUs }} µs</dd>
+                  </div>
+                }
+                @if (e.own) {
+                  <div>
+                    <dt>Source</dt>
+                    <dd>The app’s own transmission, heard back</dd>
+                  </div>
+                }
+              </dl>
+              <code class="bits">{{ e.code }}</code>
+              <div class="detail-actions">
+                <button type="button" class="btn small" (click)="copy(e.code)">Copy code</button>
+                @if (e.match) {
+                  <a class="btn small quiet" [routerLink]="['/fans', e.match.fanId, 'edit']"
+                    >Open {{ e.match.fanName }}</a
+                  >
+                }
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ol>
+  }
+  @if (filtered().length > shown()) {
+    <button type="button" class="btn more" (click)="more()">
+      Show more ({{ filtered().length - shown() }} older)
+    </button>
+  }
+}
